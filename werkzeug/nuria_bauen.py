@@ -105,14 +105,14 @@ s=s.replace('</style>\n<main>','.tools{margin:0 0 6px}\n</style>\n<main>',1)
 def rep3(o,n):
     global s
     assert s.count(o)==1,(o[:60],s.count(o)); s=s.replace(o,n)
-rep3('<div class="row tools" id="tools">','<div class="row tools" id="tools"><button class="btn small" id="kontoBtn">Anmelden</button>')
+rep3('<button class="btn" id="listBtn">Meine Listen</button>','<button class="btn" id="listBtn">Meine Listen</button>\n    <button class="btn konto" id="kontoBtn">Anmelden</button>')
 rep3('<p class="fhint" id="bkInfo"></p></section>','<p class="fhint" id="bkInfo"></p><p class="fhint" id="kontoInfo"></p></section>')
 rep3('<div class="sheet" id="sheet" hidden','<div class="sheet" id="konto" hidden role="dialog" aria-modal="true" aria-labelledby="kontoTitle"><div class="card qz" id="kontoCard"></div></div>\n<div class="sheet" id="sheet" hidden')
 rep3('Deine Änderungen, Listen und dein Lernstand werden nur hier auf diesem Gerät im Browser gespeichert. Sichere sie ab und zu als Datei. Mit «Sicherung laden» holst du sie zurück, auch auf ein anderes Gerät.','Ohne Anmeldung werden deine Änderungen, Listen und dein Lernstand nur hier auf diesem Gerät gespeichert. Mit «Anmelden» (oben) ist alles online im Konto und auf allen Geräten gleich. Eine Sicherung als Datei geht zusätzlich immer.')
 rep3('toast("Gespeichert. Denk ab und zu an «Sicherung speichern» (ganz unten).")','toast(fbUser?"Gespeichert, auch in deinem Konto.":"Gespeichert. Denk ab und zu an «Sicherung speichern» (ganz unten).")')
 rep3('syncBackup();\n',"syncBackup();\n"+open(os.path.join(HERE,"konto.js"),encoding="utf-8").read()+"\n"+open(os.path.join(HERE,"fotos.js"),encoding="utf-8").read()+"\n")
 s=s.replace('#kontoBtn{','#kontoBtnX{')
-s=s.replace('</style>\n<main>','#kontoBtn{font-weight:600}\n</style>\n<main>',1)
+s=s.replace('</style>\n<main>','.hero{position:relative}\n#kontoBtn{font-weight:600;border-color:var(--accent);color:var(--accent)}\n#kontoBtn.in{background:var(--accent);color:var(--accent-ink)}\n@media (min-width:700px){.hero>.row{align-self:flex-start;margin-top:4px}}\n@media (max-width:699px){#kontoBtn{position:absolute;top:22px;right:0;padding:6px 12px;font-size:.92rem}.hero>div:first-child{padding-right:110px}}\n</style>\n<main>',1)
 sys.path.insert(0,HERE)
 import nuria_stil
 s=nuria_stil.apply(s)

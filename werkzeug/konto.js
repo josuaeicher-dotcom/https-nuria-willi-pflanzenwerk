@@ -42,7 +42,7 @@ async function syncDown(first){
 }
 function kontoInfo(msg){
   const b=$("kontoBtn"),i=$("kontoInfo");if(!b)return;
-  b.textContent=fbUser?"Konto":"Anmelden";
+  b.textContent=fbUser?"Konto ✓":"Anmelden";b.classList.toggle("in",!!fbUser);
   b.setAttribute("aria-label",fbUser?"Konto: "+fbUser.email:"Anmelden oder Konto erstellen");
   if(i)i.textContent=msg||(fbUser?("Angemeldet als "+fbUser.email+". "+(syncDirty||syncBusy?"Wird gespeichert …":"Alles ist online im Konto gespeichert.")):(fbReady?"Nicht angemeldet: alles bleibt nur auf diesem Gerät. Mit einem Konto ist es auf allen Geräten gleich und sicher gespeichert.":""));
 }

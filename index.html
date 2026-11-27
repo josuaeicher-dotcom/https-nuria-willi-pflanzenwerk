@@ -323,7 +323,11 @@ dd{margin:0;overflow-wrap:anywhere}
 .bk p{margin:0 0 10px;color:var(--mute);font-size:.92rem}
 .bk .fhint{margin:8px 0 0}
 .tools{margin:0 0 6px}
-#kontoBtn{font-weight:600}
+.hero{position:relative}
+#kontoBtn{font-weight:600;border-color:var(--accent);color:var(--accent)}
+#kontoBtn.in{background:var(--accent);color:var(--accent-ink)}
+@media (min-width:700px){.hero>.row{align-self:flex-start;margin-top:4px}}
+@media (max-width:699px){#kontoBtn{position:absolute;top:22px;right:0;padding:6px 12px;font-size:.92rem}.hero>div:first-child{padding-right:110px}}
 </style>
 <main>
 <header class="hero">
@@ -335,9 +339,10 @@ dd{margin:0;overflow-wrap:anywhere}
     <button class="btn primary" id="lernBtn">Lernen</button>
     <button class="btn" id="quizBtn">Lerntest</button>
     <button class="btn" id="listBtn">Meine Listen</button>
+    <button class="btn konto" id="kontoBtn">Anmelden</button>
   </div>
 </header>
-<div class="row tools" id="tools"><button class="btn small" id="kontoBtn">Anmelden</button><button class="btn small" id="csvBtn" hidden>Als Excel-Datei speichern</button></div>
+<div class="row tools" id="tools"><button class="btn small" id="csvBtn" hidden>Als Excel-Datei speichern</button></div>
 <section class="planbar" id="planBar" hidden aria-label="Lernplan"></section>
 
 <div class="bar">
@@ -1111,7 +1116,7 @@ async function syncDown(first){
 }
 function kontoInfo(msg){
   const b=$("kontoBtn"),i=$("kontoInfo");if(!b)return;
-  b.textContent=fbUser?"Konto":"Anmelden";
+  b.textContent=fbUser?"Konto ✓":"Anmelden";b.classList.toggle("in",!!fbUser);
   b.setAttribute("aria-label",fbUser?"Konto: "+fbUser.email:"Anmelden oder Konto erstellen");
   if(i)i.textContent=msg||(fbUser?("Angemeldet als "+fbUser.email+". "+(syncDirty||syncBusy?"Wird gespeichert …":"Alles ist online im Konto gespeichert.")):(fbReady?"Nicht angemeldet: alles bleibt nur auf diesem Gerät. Mit einem Konto ist es auf allen Geräten gleich und sicher gespeichert.":""));
 }
