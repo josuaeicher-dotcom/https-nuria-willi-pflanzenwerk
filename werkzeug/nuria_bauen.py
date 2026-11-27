@@ -103,4 +103,14 @@ rep2('    <button class="btn" id="csvBtn" hidden>Als Excel-Datei speichern</butt
 rep2('</header>\n','</header>\n<div class="row tools" id="tools"><button class="btn small" id="csvBtn" hidden>Als Excel-Datei speichern</button></div>\n')
 rep2('Vor der Prüfung bitte mit iGarten oder dem Lehrmittel vergleichen.','Vor der Prüfung bitte mit dem Lehrmittel vergleichen.')
 s=s.replace('</style>\n<main>','.tools{margin:0 0 6px}\n</style>\n<main>',1)
+sys.path.insert(0,HERE)
+import nuria_stil
+s=nuria_stil.apply(s)
 open(os.path.join(ROOT,"index.html"),"w",encoding="utf-8").write(s);print("ok2")
+# Claude-Version (Artifact 3443907a-7546-42ad-9380-7828b63bca9a): nur Pflanzen, Kopf und Farben, sonst wie Josuas Claude-Seite
+if len(sys.argv)>2:
+    c=open(sys.argv[2],encoding="utf-8").read()
+    c=re.sub(r'const BASE=\[.*?\];\n',lambda m:"const BASE="+json.dumps(B,ensure_ascii=False,separators=(",",":")).replace("</","<\\/")+";\n",c,count=1,flags=re.S)
+    c=c.replace('<p class="sub" id="sub">Josua-Emanuel Eicher · Gärtner EFZ</p>','<p class="sub" id="sub">Nuria Willi</p>').replace('<title>Pflanzenkenntnisse Gärtner EFZ</title>','<title>Pflanzenkenntnisse · Nuria Willi</title>').replace('Vor der Prüfung bitte mit iGarten oder dem Lehrmittel vergleichen.','Vor der Prüfung bitte mit dem Lehrmittel vergleichen.')
+    c=nuria_stil.apply(c)
+    open(os.path.join(HERE,"claude_index.html"),"w",encoding="utf-8").write(c);print("claude ok")
