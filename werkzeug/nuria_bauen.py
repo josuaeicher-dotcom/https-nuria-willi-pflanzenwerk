@@ -103,6 +103,17 @@ rep2('    <button class="btn" id="csvBtn" hidden>Als Excel-Datei speichern</butt
 rep2('</header>\n','</header>\n<div class="row tools" id="tools"><button class="btn small" id="csvBtn" hidden>Als Excel-Datei speichern</button></div>\n')
 rep2('Vor der Prüfung bitte mit iGarten oder dem Lehrmittel vergleichen.','Vor der Prüfung bitte mit dem Lehrmittel vergleichen.')
 s=s.replace('</style>\n<main>','.tools{margin:0 0 6px}\n</style>\n<main>',1)
+# Konto (Firebase): Knopf, Dialog, Info und Code
+def rep3(o,n):
+    global s
+    assert s.count(o)==1,(o[:60],s.count(o)); s=s.replace(o,n)
+rep3('<div class="row tools" id="tools">','<div class="row tools" id="tools"><button class="btn small" id="kontoBtn">Anmelden</button>')
+rep3('<p class="fhint" id="bkInfo"></p></section>','<p class="fhint" id="bkInfo"></p><p class="fhint" id="kontoInfo"></p></section>')
+rep3('<div class="sheet" id="sheet" hidden','<div class="sheet" id="konto" hidden role="dialog" aria-modal="true" aria-labelledby="kontoTitle"><div class="card qz" id="kontoCard"></div></div>\n<div class="sheet" id="sheet" hidden')
+rep3('Deine Änderungen, Listen und dein Lernstand werden nur hier auf diesem Gerät im Browser gespeichert. Sichere sie ab und zu als Datei. Mit «Sicherung laden» holst du sie zurück, auch auf ein anderes Gerät.','Ohne Anmeldung werden deine Änderungen, Listen und dein Lernstand nur hier auf diesem Gerät gespeichert. Mit «Anmelden» (oben) ist alles online im Konto und auf allen Geräten gleich. Eine Sicherung als Datei geht zusätzlich immer.')
+rep3('syncBackup();\n',"syncBackup();\n"+open(os.path.join(HERE,"konto.js"),encoding="utf-8").read()+"\n")
+s=s.replace('#kontoBtn{','#kontoBtnX{')
+s=s.replace('</style>\n<main>','#kontoBtn{font-weight:600}\n</style>\n<main>',1)
 sys.path.insert(0,HERE)
 import nuria_stil
 s=nuria_stil.apply(s)
