@@ -467,7 +467,7 @@ const KIND_ID=KINDS.map(k=>k[0]);
 const KIND_L=Object.fromEntries(KINDS);
 const MAXIMG=30;
 /* Angaben auf den Karten: jede lässt sich für alle Pflanzen ausblenden (Namen sind immer da). «bluete» gilt auch für Monatsleiste und Farbpunkte, «st» und «grp» auch für die Zeile unter dem Namen, «bes» für die Marke «giftig», «fotos» auch für das Vorschaubild. */
-const SHOW=[["syn","Weitere Namen"],["grp","Gruppe"],["fam","Familie"],["hoehe","Wuchs"],["bluete","Blüte"],["laub","Laub"],["st","Standort"],["boden","Boden"],["verw","Verwendung"],["bes","Besonderes"]];
+const SHOW=[["syn","Weitere Namen"],["grp","Gruppe"],["fam","Familie"],["hoehe","Wuchs"],["bluete","Blüte"],["laub","Laub"],["st","Standort"],["boden","Boden"],["verw","Verwendung"],["bes","Besonderes"],["fotos","Fotos"]];
 const SHOW_ID=SHOW.map(s=>s[0]);
 /* Höhe: Pflanze zählt zu einer Stufe, wenn ihr Bereich (von–bis) die Stufe berührt. Werte in cm. */
 const HOE=[["1",0,30],["2",30,100],["3",100,300],["4",300,1e9]];
@@ -658,7 +658,7 @@ function thumbOf(p){return p.imgs.find(i=>i.k==="pflanze")||p.imgs[0]||null}
 function fig(im,p){
   const lab=KIND_L[im.k];
   const ed=S.edit?`<div class="figact"><select data-act="setkind" data-img="${im.id}" aria-label="Art des Fotos ändern">${KINDS.map(k=>`<option value="${k[0]}"${k[0]===im.k?" selected":""}>${k[1]}</option>`).join("")}</select><button class="btn small danger" data-act="rmimg" data-img="${im.id}">Foto löschen</button></div>`:"";
-  return `<figure><img src="/_blob/${im.id}" alt="Foto von ${esc(p.la)}: ${lab}" loading="lazy">${ed}</figure>`;
+  return `<figure><img src="${blobSrc(im.id)}" alt="Foto von ${esc(p.la)}: ${lab}" loading="lazy">${ed}</figure>`;
 }
 function gallery(p){
   let h="";
@@ -690,7 +690,7 @@ function card(p){
   const vis=k=>peek||S.show.has(k);
   const hid=SHOW_ID.filter(k=>!S.show.has(k)).length;
   const t=vis("fotos")?thumbOf(p):null;
-  const th=t?`<img class="thumb" src="/_blob/${t.id}" alt="Foto von ${esc(p.la)}" loading="lazy">`:"";
+  const th=t?`<img class="thumb" src="${blobSrc(t.id)}" alt="Foto von ${esc(p.la)}" loading="lazy">`:"";
   const mo=MON.map((n,i)=>`<i class="${inM(p,i+1)?"on":""}">${n[0]}</i>`).join("");
   const dots=p.farben.map(c=>`<span class="dot" title="${COL[c][1]}" style="background:${COL[c][0]}"></span>`).join("");
   const sites=[...p.st].map(c=>ST[c]).join(", ");
@@ -799,7 +799,7 @@ function setupUI(){
   chips($("fVw"),withBreaks(VERW,VERW_BREAK),S.vw,"vw");
   chips($("fSt"),Object.keys(ST).map(k=>({v:k,l:ST[k]})),S.st);
   chips($("fCol"),Object.keys(COL).map(k=>({v:k,l:COL[k][1],c:COL[k][0]})),S.col);
-  chips($("fSp"),[{v:"h",l:"schwierig für mich"},{v:"g",l:"giftig"},{v:"q",l:"Angabe unsicher (?)"}],S.sp);
+  chips($("fSp"),[{v:"h",l:"schwierig für mich"},{v:"g",l:"giftig"},{v:"q",l:"Angabe unsicher (?)"},{v:"f",l:"mit Foto"}],S.sp);
   MON.forEach((m,i)=>{const o=document.createElement("option");o.value=i+1;o.textContent=m;$("fMon").appendChild(o)});
   const opt=(id,list)=>{const el=$(id);list.forEach(([v,l])=>{const o=document.createElement("option");o.value=v;o.textContent=l;el.appendChild(o)})};
   opt("fHoe",[["1","bis 30 cm"],["2","30–100 cm"],["3","1–3 m"],["4","über 3 m"]]);
@@ -1073,7 +1073,7 @@ syncBackup();
 const FB_CONFIG={apiKey:"AIzaSyDgPxhL884NxdPLVLLufr8NJ_WcyyLmqYs",authDomain:"pflanzenwerk-2e630.firebaseapp.com",projectId:"pflanzenwerk-2e630",storageBucket:"pflanzenwerk-2e630.firebasestorage.app",messagingSenderId:"940006008937",appId:"1:940006008937:web:df9eab89ac8ddf6789daf8"};
 const FB_V="10.12.2";
 const NOSYNC=new Set(["pk:lastbackup","pk:uid","pk:syncT"]);
-let FB=null,fbUser=null,syncTimer=0,syncBusy=false,syncDirty=false,fbReady=false;
+var FB=null,fbUser=null,syncTimer=0,syncBusy=false,syncDirty=false,fbReady=false;
 const syncKeys=()=>Object.keys(backupData()).filter(k=>!NOSYNC.has(k));
 /* jede Änderung im Speicher startet (verzögert) das Hochladen */
 {const _set=store.set.bind(store),_del=store.del.bind(store);
@@ -1162,11 +1162,11 @@ async function kontoStart(){
     const base="https://www.gstatic.com/firebasejs/"+FB_V+"/";
     const [A,U,S]=await Promise.all([import(base+"firebase-app.js"),import(base+"firebase-auth.js"),import(base+"firebase-firestore.js")]);
     const app=A.initializeApp(FB_CONFIG);
-    FB={auth:U.getAuth(app),db:S.getFirestore(app),doc:S.doc,getDoc:S.getDoc,setDoc:S.setDoc,
+    FB={auth:U.getAuth(app),db:S.getFirestore(app),doc:S.doc,getDoc:S.getDoc,setDoc:S.setDoc,deleteDoc:S.deleteDoc,
       signInWithEmailAndPassword:U.signInWithEmailAndPassword,createUserWithEmailAndPassword:U.createUserWithEmailAndPassword,sendPasswordResetEmail:U.sendPasswordResetEmail,signOut:U.signOut};
     fbReady=true;
     let first=true;
-    U.onAuthStateChanged(FB.auth,u=>{fbUser=u||null;kontoInfo();if(fbUser){syncDown(first)}first=false});
+    U.onAuthStateChanged(FB.auth,u=>{fbUser=u||null;kontoInfo();if(typeof fotoGate==="function")fotoGate();if(fbUser){syncDown(first)}first=false});
     document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&fbUser)syncDown(false);if(document.visibilityState==="hidden"&&fbUser&&syncDirty){clearTimeout(syncTimer);syncUp()}});
   }catch(e){fbReady=false;kontoInfo(navigator.onLine===false?"Offline: Anmelden geht wieder, sobald du Internet hast.":"")}
 }
@@ -1174,6 +1174,62 @@ $("kontoBtn").onclick=kontoOpen;
 $("kontoCard").addEventListener("click",kontoClick);
 $("konto").addEventListener("keydown",e=>{if(e.key==="Escape")kontoClose()});
 kontoInfo();kontoStart();
+
+/* ---- Fotos im Konto: Firebase-Speicher (Storage) kostet etwas, darum liegen die Fotos stark verkleinert direkt in der Datenbank
+   (nutzer/{uid}/fotos/{id}, je ein Dokument mit dem Bild als Text). Fotos gibt es nur mit Anmeldung. ---- */
+var IMGS=new Map(),IMG_WAIT=new Set(),IMG_BAD=new Set();
+var NOIMG="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+var imgRedraw=0;
+function blobSrc(id){
+  /* kann schon beim ersten Zeichnen aufgerufen werden, bevor dieser Teil geladen ist */
+  if(!IMGS)return "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+  id=String(id||"");
+  if(IMGS.has(id))return IMGS.get(id);
+  if(fbUser&&FB&&!IMG_WAIT.has(id)&&!IMG_BAD.has(id))imgLoad(id);
+  return NOIMG;
+}
+async function imgLoad(id){
+  IMG_WAIT.add(id);
+  try{
+    const snap=await FB.getDoc(FB.doc(FB.db,"nutzer",fbUser.uid,"fotos",id));
+    if(snap.exists()&&typeof snap.data().d==="string"){IMGS.set(id,snap.data().d);imgRedrawSoon()}else IMG_BAD.add(id);
+  }catch(e){}
+  IMG_WAIT.delete(id);
+}
+/* Neu zeichnen, sobald Fotos da sind; geöffnete Lern-Fenster bekommen das Bild direkt */
+function imgRedrawSoon(){clearTimeout(imgRedraw);imgRedraw=setTimeout(()=>{
+  if(lzOpen&&lzView==="run")lzRender("[data-f]");
+  if(qzOpen&&qzView!=="setup")qzRender('[data-f],[data-qz="stc"]');
+  render();
+},120)}
+/* Bild verkleinern, bis es sicher in ein Datenbank-Dokument passt (unter ~700 KB als Text) */
+async function imgPack(file){
+  const bmp=await createImageBitmap(file);
+  for(const [max,q] of [[1100,.72],[900,.65],[700,.6],[520,.55]]){
+    const r=Math.min(1,max/Math.max(bmp.width,bmp.height)),c=document.createElement("canvas");
+    c.width=Math.max(1,Math.round(bmp.width*r));c.height=Math.max(1,Math.round(bmp.height*r));
+    c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);
+    const d=c.toDataURL("image/jpeg",q);
+    if(d.length<700000)return d;
+  }
+  throw new Error("Das Foto ist zu gross.");
+}
+const fotoAssets={
+  async upload(file){
+    if(!fbUser||!FB)throw new Error("Für Fotos musst du angemeldet sein.");
+    const d=await imgPack(file),id=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,"0")).join("");   /* 32 Hex-Zeichen wie bei den Claude-Fotos */
+    await FB.setDoc(FB.doc(FB.db,"nutzer",fbUser.uid,"fotos",id),{d,t:Date.now()});
+    IMGS.set(id,d);return {id};
+  },
+  async delete(id){
+    if(!fbUser||!FB)return;
+    try{await FB.deleteDoc(FB.doc(FB.db,"nutzer",fbUser.uid,"fotos",String(id)))}catch(e){}
+    IMGS.delete(String(id));
+  }
+};
+/* shrink() der Originalseite: hier wird nicht verkleinert, das macht imgPack beim Hochladen */
+shrink=async f=>f;
+function fotoGate(){assets=fbUser?fotoAssets:null;render()}
 
 
 /* ---- Lerntest: Fragen, Bewertung, Auswertung ---- */
@@ -1343,7 +1399,7 @@ const QF=[
   {k:"fam",l:"Familie",ph:"",on:0,ask:p=>splitItems(p.fam).length>0,ref:p=>p.fam,sc:(a,p)=>itemsScore(p.fam,a)},
   {k:"typ",l:"Pflanzenart",type:"sel",on:0,ask:()=>true,ref:p=>p.typs.join(" / "),sc:(a,p)=>p.typs.includes(a)?1:0}
 ];
-const QMODES=[["la","Latein → Deutsch","Du siehst den lateinischen Namen und schreibst den deutschen Namen und die gewählten Angaben."],["de","Deutsch → Latein","Du siehst den deutschen Namen und schreibst den lateinischen."],["mix","Alles gemischt","Jede Frage ist zufällig eine der drei Arten."]];
+const QMODES=[["la","Latein → Deutsch","Du siehst den lateinischen Namen und schreibst den deutschen Namen und die gewählten Angaben."],["de","Deutsch → Latein","Du siehst den deutschen Namen und schreibst den lateinischen."],["foto","Foto → Namen","Du siehst ein Foto (Blatt, Blüte oder ganze Pflanze) und schreibst lateinischen und deutschen Namen."],["mix","Alles gemischt","Jede Frage ist zufällig eine der drei Arten."]];
 const MODE_L=Object.fromEntries(QMODES.map(m=>[m[0],m[1]]));
 const MARK={ok:["✓","richtig"],part:["½","teilweise"],bad:["✗","falsch"]};
 const fmtP=x=>String(Math.round(x*10)/10);
@@ -1547,7 +1603,7 @@ function qArm(btn,txt){
 function qCfgNow(){return {mode:QC.mode,fields:[...QC.fields],kinds:[...QC.kinds],n:QC.n,scope:QC.scope,prio:QC.prio}}
 function fotoInfo(){
   const w=ALL.filter(p=>!p.deleted&&p.imgs.length);
-  if(!w.length)return "Noch keine Fotos vorhanden. ";
+  if(!w.length)return "Noch keine Fotos vorhanden. Fotos lädst du in der geöffneten Pflanzenkarte hoch. Dafür musst du angemeldet sein.";
   return w.length+" Pflanzen haben Fotos ("+KINDS.map(k=>KIND_L[k[0]]+" "+ALL.filter(p=>!p.deleted&&p.imgs.some(i=>i.k===k[0])).length).join(", ")+").";
 }
 function viewSetup(){
@@ -1617,7 +1673,7 @@ function viewRun(){
   let q="";
   if(it.mode==="la")q=`<p class="qname">${esc(p.la)}</p><p class="qkind">Schreibe den deutschen Namen${s.sp.length>1?" und die Angaben":""}.</p>`;
   else if(it.mode==="de")q=`<p class="qname deu">${esc(p.de)}</p><p class="qkind">Schreibe den lateinischen Namen.</p>`;
-  else q=it.img?`<img class="qimg" src="/_blob/${it.img.id}" alt="Pflanzenfoto zum Bestimmen"><p class="qkind">${KIND_L[it.img.k]}. Schreibe den lateinischen${p.de?" und den deutschen":""} Namen.</p>`:`<p class="qkind">Das Foto gibt es nicht mehr. Schreibe die Namen trotzdem, wenn du sie kennst.</p>`;
+  else q=it.img?`<img class="qimg" src="${blobSrc(it.img.id)}" alt="Pflanzenfoto zum Bestimmen"><p class="qkind">${KIND_L[it.img.k]}. Schreibe den lateinischen${p.de?" und den deutschen":""} Namen.</p>`:`<p class="qkind">Das Foto gibt es nicht mehr. Schreibe die Namen trotzdem, wenn du sie kennst.</p>`;
   const lv=hintLevels(p,it.mode,new Set(s.sp.map(f=>f.k)));
   return `<h2 class="sr" id="qzTitle">Lerntest, Frage ${Q.i+1} von ${n}</h2>
 <div class="qhead"><span>Frage ${Q.i+1} von ${n} · ${MODE_L[it.mode]}</span><span class="qrow"><button class="btn small" data-qz="pause">Pause</button><button class="btn small danger" data-qz="abort">Abbrechen</button></span></div>
@@ -1639,7 +1695,7 @@ function viewResult(){
       const btn=w.ov?`<button class="btn small" data-qz="ov" data-i="${r.idx}" data-f="${w.k}">Wertung zurücknehmen</button>`:(w.score<1?`<button class="btn small" data-qz="ov" data-i="${r.idx}" data-f="${w.k}">Als richtig werten</button>`:"");
       return `<div class="rf"><div class="rf-l">${esc(w.l)} <span class="lbl ${c}">${w.ov?"von dir als richtig gewertet":MARK[c][1]}</span></div><div class="rf-a"><small>Deine Antwort</small><span>${typed?esc(typed):"(leer)"}</span></div><div class="rf-r"><small>Richtig</small><span>${esc(w.ref)}</span></div>${btn}</div>`;
     }).join("");
-    const img=r.it.mode==="foto"&&r.it.img?`<img class="qimg" style="max-height:180px" src="/_blob/${r.it.img.id}" alt="Foto: ${esc(r.p.la)}"><p class="qkind">Foto: ${KIND_L[r.it.img.k]}</p>`:"";
+    const img=r.it.mode==="foto"&&r.it.img?`<img class="qimg" style="max-height:180px" src="${blobSrc(r.it.img.id)}" alt="Foto: ${esc(r.p.la)}"><p class="qkind">Foto: ${KIND_L[r.it.img.k]}</p>`:"";
     return `<article class="rq ${cls}${open?" open":""}"><button class="rq-h" data-qz="tog" data-i="${r.idx}" aria-expanded="${open}"><span class="mk ${cls}" title="${MARK[cls][1]}">${MARK[cls][0]}<span class="sr"> ${MARK[cls][1]}</span></span><span class="rq-n"><i>${esc(r.p.la)}</i><small>${esc(r.p.de||"kein deutscher Name")} · ${MODE_L[r.it.mode]}${r.hints?" · "+r.hints+(r.hints>1?" Tipps":" Tipp"):""}</small></span><span class="rq-p">${fmtP(r.pts)} / ${r.max}</span></button><div class="rq-d">${r.hints?`<p class="qhint">Tipps benutzt: ${r.hints}${r.pen>0?" · "+fmtP(r.pen)+" Punkte abgezogen":" · kein Abzug, weil nichts richtig war"}</p>`:""}${img}${rows}</div></article>`;
   }).join("");
   return `<h2 id="qzTitle">Ergebnis</h2>
@@ -1814,7 +1870,7 @@ setupQuiz();
 
 /* ---- Lernmodus: Antwort sofort prüfen, falsche Pflanzen kommen wieder, bis alle richtig sind ---- */
 /* Fragen und Bewertung kommen aus dem Lerntest (qSpec), hier gibt es keine Punkte, nur richtig oder falsch. */
-const LMODES=[["la","Latein → Deutsch","Du siehst den lateinischen Namen und schreibst den deutschen."],["de","Deutsch → Latein","Du siehst den deutschen Namen und schreibst den lateinischen."],["mix","Alles gemischt","Jede Pflanze wird auf eine zufällige Art gefragt."]];
+const LMODES=[["la","Latein → Deutsch","Du siehst den lateinischen Namen und schreibst den deutschen."],["de","Deutsch → Latein","Du siehst den deutschen Namen und schreibst den lateinischen."],["foto","Foto → Namen","Du siehst ein Foto und schreibst beide Namen. Nur Pflanzen mit Foto."],["mix","Alles gemischt","Jede Pflanze wird auf eine zufällige Art gefragt."]];
 const LMODE_L=Object.fromEntries(LMODES.map(m=>[m[0],m[1]]));
 const LNS=[5,10,20,30,50,"all"];
 const L_SPEC={fields:[]};   /* nur die Namen abfragen */
@@ -2107,7 +2163,7 @@ function lQuestion(c,p){
   const it=c.item;
   if(it.mode==="la")return `<p class="qname">${esc(p.la)}</p><p class="qkind">Schreibe den deutschen Namen.</p>`;
   if(it.mode==="de")return `<p class="qname deu">${esc(p.de)}</p><p class="qkind">Schreibe den lateinischen Namen.</p>`;
-  return it.img?`<img class="qimg" src="/_blob/${it.img.id}" alt="Pflanzenfoto zum Bestimmen"><p class="qkind">${KIND_L[it.img.k]}. Schreibe den lateinischen${p.de?" und den deutschen":""} Namen.</p>`:`<p class="qkind">Das Foto gibt es nicht mehr. Schreibe die Namen, wenn du sie weisst.</p>`;
+  return it.img?`<img class="qimg" src="${blobSrc(it.img.id)}" alt="Pflanzenfoto zum Bestimmen"><p class="qkind">${KIND_L[it.img.k]}. Schreibe den lateinischen${p.de?" und den deutschen":""} Namen.</p>`:`<p class="qkind">Das Foto gibt es nicht mehr. Schreibe die Namen, wenn du sie weisst.</p>`;
 }
 function lzAsk(){
   const c=Lr.cur,p=plantOf(c.item.id),s=qSpec(c.item,L_SPEC);
@@ -2131,7 +2187,7 @@ function lzFeedback(){
   const ovBtn=anyOv?`<button type="button" class="btn small" data-lz="ov">Wertung zurücknehmen</button>`:(wrongAny&&!c.skip?`<button type="button" class="btn small" data-lz="ov">Als richtig werten</button>`:"");
   const facts=rowsOf(p,k=>S.show.has(k));
   const mini=facts.length?`<details class="mini"><summary>Steckbrief</summary><dl>${facts.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join("")}</dl></details>`:"";
-  const img=c.item.mode==="foto"&&c.item.img?`<img class="qimg" style="max-height:160px" src="/_blob/${c.item.img.id}" alt="Foto: ${esc(p.la)}">`:"";
+  const img=c.item.mode==="foto"&&c.item.img?`<img class="qimg" style="max-height:160px" src="${blobSrc(c.item.img.id)}" alt="Foto: ${esc(p.la)}">`:"";
   return `<h2 class="sr" id="lzTitle">Ergebnis: ${lab}</h2>${lHead()}
 <div class="fbk ${st}" role="status"><span class="mk ${st}">${MARK[st][0]}</span><b>${lab}</b></div>
 ${st!=="ok"?`<p class="qhint">Diese Pflanze kommt in dieser Lernrunde noch einmal dran.</p>`:""}

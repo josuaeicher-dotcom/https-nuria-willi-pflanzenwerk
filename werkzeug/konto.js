@@ -4,7 +4,7 @@
 const FB_CONFIG={apiKey:"AIzaSyDgPxhL884NxdPLVLLufr8NJ_WcyyLmqYs",authDomain:"pflanzenwerk-2e630.firebaseapp.com",projectId:"pflanzenwerk-2e630",storageBucket:"pflanzenwerk-2e630.firebasestorage.app",messagingSenderId:"940006008937",appId:"1:940006008937:web:df9eab89ac8ddf6789daf8"};
 const FB_V="10.12.2";
 const NOSYNC=new Set(["pk:lastbackup","pk:uid","pk:syncT"]);
-let FB=null,fbUser=null,syncTimer=0,syncBusy=false,syncDirty=false,fbReady=false;
+var FB=null,fbUser=null,syncTimer=0,syncBusy=false,syncDirty=false,fbReady=false;
 const syncKeys=()=>Object.keys(backupData()).filter(k=>!NOSYNC.has(k));
 /* jede Änderung im Speicher startet (verzögert) das Hochladen */
 {const _set=store.set.bind(store),_del=store.del.bind(store);
@@ -93,11 +93,11 @@ async function kontoStart(){
     const base="https://www.gstatic.com/firebasejs/"+FB_V+"/";
     const [A,U,S]=await Promise.all([import(base+"firebase-app.js"),import(base+"firebase-auth.js"),import(base+"firebase-firestore.js")]);
     const app=A.initializeApp(FB_CONFIG);
-    FB={auth:U.getAuth(app),db:S.getFirestore(app),doc:S.doc,getDoc:S.getDoc,setDoc:S.setDoc,
+    FB={auth:U.getAuth(app),db:S.getFirestore(app),doc:S.doc,getDoc:S.getDoc,setDoc:S.setDoc,deleteDoc:S.deleteDoc,
       signInWithEmailAndPassword:U.signInWithEmailAndPassword,createUserWithEmailAndPassword:U.createUserWithEmailAndPassword,sendPasswordResetEmail:U.sendPasswordResetEmail,signOut:U.signOut};
     fbReady=true;
     let first=true;
-    U.onAuthStateChanged(FB.auth,u=>{fbUser=u||null;kontoInfo();if(fbUser){syncDown(first)}first=false});
+    U.onAuthStateChanged(FB.auth,u=>{fbUser=u||null;kontoInfo();if(typeof fotoGate==="function")fotoGate();if(fbUser){syncDown(first)}first=false});
     document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&fbUser)syncDown(false);if(document.visibilityState==="hidden"&&fbUser&&syncDirty){clearTimeout(syncTimer);syncUp()}});
   }catch(e){fbReady=false;kontoInfo(navigator.onLine===false?"Offline: Anmelden geht wieder, sobald du Internet hast.":"")}
 }

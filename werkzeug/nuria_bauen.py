@@ -1,7 +1,7 @@
 """Baut Nurias Seite (index.html) aus Josuas Seite.
 Aufruf: python3 werkzeug/nuria_bauen.py <pfad zu Josuas index.html>
 Nimmt alle Funktionen von Josuas Seite, setzt Nurias 402 Pflanzen (werkzeug/nuria_base.json) ein,
-entfernt Fotos und speichert Bearbeitungen lokal im Browser (mit Sicherung als Datei).
+speichert Bearbeitungen im Browser und mit Konto (Firebase) online; Fotos nur mit Konto (verkleinert in der Datenbank).
 Nach dem Bauen in sw.js die Versionsnummer erhöhen, damit Handys die neue Version laden."""
 import json,re
 import sys,os
@@ -21,11 +21,9 @@ s=re.sub(r'const BASE=\[.*?\];\n',lambda m:"const BASE="+json.dumps(B,ensure_asc
 rep('<p class="sub" id="sub">Josua-Emanuel Eicher · Gärtner EFZ</p>','<p class="sub" id="sub">Nuria Willi</p>')
 s=s.replace('<title>Pflanzenkenntnisse Gärtner EFZ</title>','<title>Pflanzenkenntnisse · Nuria Willi</title>')
 # Speicher-Schlüssel eigen (falls je auf gleicher Adresse wie Josuas Seite)
-# Fotos gibt es hier nicht: Foto-Modi, Angabe «Fotos» und Filter «mit Foto» weg
-s=re.sub(r',\["foto","Foto → Namen","[^"]*"\]','',s)
-assert '"foto","Foto → Namen"' not in s
-rep(',["fotos","Fotos"]','')
-rep(',{v:"f",l:"mit Foto"}]',']')
+# Fotos: liegen im Konto (Firebase-Datenbank), Bildadressen über blobSrc()
+s,nb=re.subn(r'/_blob/\$\{([^}]+)\}',lambda m:'${blobSrc('+m.group(1)+')}',s)
+assert nb>=5,nb
 # Lokaler Speicher statt Claude-Datenbank: jede Person bearbeitet auf ihrem Gerät
 old_start=s.index('if(window.claude&&typeof window.claude.use==="function"){')
 old_end=s.index('}\n',s.index('window.claude.use("downloads")'))+2
@@ -80,7 +78,7 @@ rep('<p class="foot" id="foot">','''<section class="bk" aria-labelledby="bkT"><h
 <p class="foot" id="foot">''')
 rep("toast(\"Gespeichert.\")","toast(\"Gespeichert. Denk ab und zu an «Sicherung speichern» (ganz unten).\");syncBackup()")
 s=s.replace('</style>\n<main>','.bk{margin-top:28px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}\n.bk h2{font:500 1.25rem/1.2 var(--display);margin:0 0 6px}\n.bk p{margin:0 0 10px;color:var(--mute);font-size:.92rem}\n.bk .fhint{margin:8px 0 0}\n</style>\n<main>',1)
-s=s.replace('Fotos lädst du in der geöffneten Pflanzenkarte hoch (man sieht sie nur, wenn man angemeldet ist).','')
+s=s.replace('Fotos lädst du in der geöffneten Pflanzenkarte hoch (man sieht sie nur, wenn man angemeldet ist).','Fotos lädst du in der geöffneten Pflanzenkarte hoch. Dafür musst du angemeldet sein.')
 # PWA
 head='''<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -112,7 +110,7 @@ rep3('<p class="fhint" id="bkInfo"></p></section>','<p class="fhint" id="bkInfo"
 rep3('<div class="sheet" id="sheet" hidden','<div class="sheet" id="konto" hidden role="dialog" aria-modal="true" aria-labelledby="kontoTitle"><div class="card qz" id="kontoCard"></div></div>\n<div class="sheet" id="sheet" hidden')
 rep3('Deine Änderungen, Listen und dein Lernstand werden nur hier auf diesem Gerät im Browser gespeichert. Sichere sie ab und zu als Datei. Mit «Sicherung laden» holst du sie zurück, auch auf ein anderes Gerät.','Ohne Anmeldung werden deine Änderungen, Listen und dein Lernstand nur hier auf diesem Gerät gespeichert. Mit «Anmelden» (oben) ist alles online im Konto und auf allen Geräten gleich. Eine Sicherung als Datei geht zusätzlich immer.')
 rep3('toast("Gespeichert. Denk ab und zu an «Sicherung speichern» (ganz unten).")','toast(fbUser?"Gespeichert, auch in deinem Konto.":"Gespeichert. Denk ab und zu an «Sicherung speichern» (ganz unten).")')
-rep3('syncBackup();\n',"syncBackup();\n"+open(os.path.join(HERE,"konto.js"),encoding="utf-8").read()+"\n")
+rep3('syncBackup();\n',"syncBackup();\n"+open(os.path.join(HERE,"konto.js"),encoding="utf-8").read()+"\n"+open(os.path.join(HERE,"fotos.js"),encoding="utf-8").read()+"\n")
 s=s.replace('#kontoBtn{','#kontoBtnX{')
 s=s.replace('</style>\n<main>','#kontoBtn{font-weight:600}\n</style>\n<main>',1)
 sys.path.insert(0,HERE)
