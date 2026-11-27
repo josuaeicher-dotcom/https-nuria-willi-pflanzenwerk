@@ -961,7 +961,7 @@ async function saveForm(e){
   if(oldImgs.length)doc.imgs=oldImgs;
   if(old.deleted)doc.deleted=true;
   $("saveBtn").disabled=true;fm("Wird gespeichert …");
-  try{await writeDoc(id,doc);S.open.add(id);closeForm();render();toast("Gespeichert. Denk ab und zu an «Sicherung speichern» (ganz unten).");syncBackup()}
+  try{await writeDoc(id,doc);S.open.add(id);closeForm();render();toast(fbUser?"Gespeichert, auch in deinem Konto.":"Gespeichert. Denk ab und zu an «Sicherung speichern» (ganz unten).");syncBackup()}
   catch(err){fm("Das Speichern hat nicht geklappt. "+(err&&err.message?err.message:"")+" Hast du Bearbeitungsrechte auf dieser Seite?",1)}
   $("saveBtn").disabled=false;
 }

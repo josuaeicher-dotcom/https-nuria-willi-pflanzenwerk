@@ -111,6 +111,7 @@ rep3('<div class="row tools" id="tools">','<div class="row tools" id="tools"><bu
 rep3('<p class="fhint" id="bkInfo"></p></section>','<p class="fhint" id="bkInfo"></p><p class="fhint" id="kontoInfo"></p></section>')
 rep3('<div class="sheet" id="sheet" hidden','<div class="sheet" id="konto" hidden role="dialog" aria-modal="true" aria-labelledby="kontoTitle"><div class="card qz" id="kontoCard"></div></div>\n<div class="sheet" id="sheet" hidden')
 rep3('Deine Änderungen, Listen und dein Lernstand werden nur hier auf diesem Gerät im Browser gespeichert. Sichere sie ab und zu als Datei. Mit «Sicherung laden» holst du sie zurück, auch auf ein anderes Gerät.','Ohne Anmeldung werden deine Änderungen, Listen und dein Lernstand nur hier auf diesem Gerät gespeichert. Mit «Anmelden» (oben) ist alles online im Konto und auf allen Geräten gleich. Eine Sicherung als Datei geht zusätzlich immer.')
+rep3('toast("Gespeichert. Denk ab und zu an «Sicherung speichern» (ganz unten).")','toast(fbUser?"Gespeichert, auch in deinem Konto.":"Gespeichert. Denk ab und zu an «Sicherung speichern» (ganz unten).")')
 rep3('syncBackup();\n',"syncBackup();\n"+open(os.path.join(HERE,"konto.js"),encoding="utf-8").read()+"\n")
 s=s.replace('#kontoBtn{','#kontoBtnX{')
 s=s.replace('</style>\n<main>','#kontoBtn{font-weight:600}\n</style>\n<main>',1)
