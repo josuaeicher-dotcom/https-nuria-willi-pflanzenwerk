@@ -121,6 +121,8 @@ s=s.replace('Ohne Anmeldung werden deine Änderungen, Listen und dein Lernstand 
 sys.path.insert(0,HERE)
 import nuria_stil
 s=nuria_stil.apply(s)
+# öffentliche Seite: Endpunkt für «Angaben automatisch ausfüllen» und Foto-Prüfung (sonst fehlen beide)
+if 'window.PK_API="/api/angaben"' not in s: s=s.replace("<script>",'<script>window.PK_API="/api/angaben";</script><script>',1)
 open(os.path.join(ROOT,"index.html"),"w",encoding="utf-8").write(s);print("ok2")
 # Claude-Version (Artifact 3443907a-7546-42ad-9380-7828b63bca9a): nur Pflanzen, Kopf und Farben, sonst wie Josuas Claude-Seite
 if len(sys.argv)>2:
