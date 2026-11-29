@@ -123,6 +123,8 @@ import nuria_stil
 s=nuria_stil.apply(s)
 # öffentliche Seite: Endpunkt für «Angaben automatisch ausfüllen» und Foto-Prüfung (sonst fehlen beide)
 if 'window.PK_API="/api/angaben"' not in s: s=s.replace("<script>",'<script>window.PK_API="/api/angaben";</script><script>',1)
+PJ,PN='const PUB_URL="https://josua-eicher.pflanzenwerk.workers.dev/"','const PUB_URL="https://nuria-willi.pflanzenwerk.workers.dev/"'
+assert s.count(PJ)==1; s=s.replace(PJ,PN)
 open(os.path.join(ROOT,"index.html"),"w",encoding="utf-8").write(s);print("ok2")
 # Claude-Version (Artifact 3443907a-7546-42ad-9380-7828b63bca9a): nur Pflanzen, Kopf und Farben, sonst wie Josuas Claude-Seite
 if len(sys.argv)>2:
@@ -130,4 +132,5 @@ if len(sys.argv)>2:
     c=re.sub(r'const BASE=\[.*?\];\n',lambda m:"const BASE="+json.dumps(B,ensure_ascii=False,separators=(",",":")).replace("</","<\\/")+";\n",c,count=1,flags=re.S)
     c=c.replace('<p class="sub" id="sub">Josua-Emanuel Eicher · Gärtner EFZ</p>','<p class="sub" id="sub">Nuria Willi</p>').replace('<title>Pflanzenkenntnisse Gärtner EFZ</title>','<title>Pflanzenkenntnisse · Nuria Willi</title>').replace('Vor der Prüfung bitte mit iGarten oder dem Lehrmittel vergleichen.','Vor der Prüfung bitte mit dem Lehrmittel vergleichen.')
     c=nuria_stil.apply(c)
+    assert c.count(PJ)==1; c=c.replace(PJ,PN)
     open(os.path.join(HERE,"claude_index.html"),"w",encoding="utf-8").write(c);print("claude ok")

@@ -11,5 +11,14 @@
   },
   "ai": {
     "binding": "AI"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "FOTOS",
+        "class_name": "FotoGedaechtnis",
+        "script_name": "josua-eicher"
+      }
+    ]
   }
 }

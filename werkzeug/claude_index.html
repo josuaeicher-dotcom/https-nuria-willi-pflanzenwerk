@@ -646,6 +646,11 @@ const BASE=[{"id":"agave-americana","la":"Agave americana","de":"Agave","syn":["
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fold=s=>String(s||"").toLowerCase().replace(/ß/g,"ss").normalize("NFD").replace(/[̀-ͯ]/g,"");
+/* Internet-Fotos gehen nur auf der öffentlichen Seite: Claude-Seiten dürfen keine fremden Seiten abfragen und keine fremden Bilder laden.
+   PUB_URL = die öffentliche Seite (Nurias Bau setzt ihre Adresse ein). */
+const PUB_URL="https://nuria-willi.pflanzenwerk.workers.dev/";
+function wkNet(){return !!window.PK_API}
+function wkClaude(){return `<section class="gk wk-claude"><h3>Fotos aus dem Internet</h3><p class="gnone">Fotos aus dem Internet gibt es nur auf der öffentlichen Seite, weil Claude-Seiten keine Bilder von fremden Seiten laden dürfen. <a href="${PUB_URL}" target="_blank" rel="noopener">Zur öffentlichen Seite</a></p></section>`}
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 const PICK_KEY="pk:pick";
 let PICK=new Set();   /* Pflanzen, die gerade in der Liste angekreuzt sind, die man bearbeitet */
@@ -860,7 +865,7 @@ function gallery(p){
     if(!list.length&&!add)continue;
     h+=`<section class="gk" data-kind="${k}"><h3>${lab}${list.length?` <span class="n">${list.length}</span>`:""}</h3>${list.length?`<div class="gal">${list.map(im=>fig(im,p)).join("")}</div>`:`<p class="gnone">Noch kein Foto</p>`}${add?`<button class="btn small" data-act="photo" data-k="${k}">Foto hinzufügen: ${lab}</button>`:""}</section>`;
   }
-  if(!p.deleted)h+=`<section class="gk wk" data-wiki="${esc(p.id)}"><h3>Fotos aus dem Internet</h3><p class="gnone">Fotos werden gesucht und geprüft …</p></section>`;
+  if(!p.deleted)h+=wkNet()?`<section class="gk wk" data-wiki="${esc(p.id)}"><h3>Fotos aus dem Internet</h3><p class="gnone">Fotos werden gesucht und geprüft …</p></section>`:wkClaude();
   return h?`<div class="gals">${h}</div>`:"";
 }
 /* Zeilen des Steckbriefs einer Pflanze (auch im Lernmodus gebraucht); vis(k) sagt, ob eine Angabe gezeigt wird */
@@ -1158,6 +1163,7 @@ async function wkForm(p){
   const box=$("f_wk");if(!box)return;
   if(!p){box.hidden=true;box.innerHTML="";return}
   box.hidden=false;
+  if(!wkNet()){box.innerHTML=wkClaude();return}
   const tog=`<label class="wktog"><input type="checkbox" id="f_wkon"${wkOff(p.id)?"":" checked"}> Internet-Fotos bei dieser Pflanze zeigen</label>`;
   const bindTog=()=>{const t=$("f_wkon");if(t)t.onchange=()=>{wkoChange(p.id,t.checked?"Internet-Fotos eingeschaltet":"Internet-Fotos ausgeschaltet",()=>{const ov=wkOvOf(p.id);if(t.checked)delete ov.off;else ov.off=true});toast(t.checked?"Internet-Fotos wieder eingeschaltet":"Bei dieser Pflanze kommen keine Internet-Fotos mehr",1);wkRepaint(p);wkForm(p)}};
   if(wkOff(p.id)){box.innerHTML=`<h3>Fotos aus dem Internet</h3>${tog}<p class="fhint">Ausgeschaltet: Hier kommen keine Internet-Fotos, auch nicht nach späteren Updates. Deine eigenen Fotos bleiben.</p>`;bindTog();return}
@@ -1520,8 +1526,9 @@ function wkoSave(){store.set("pk:wkov",JSON.stringify(WKO))}
 function wkoUndo(id,before,label){const p=plantOf(id);UNDO.push({id,k:"wk",w:before,l:(p?p.la:"Pflanze")+": "+label,t:Date.now()});if(UNDO.length>30)UNDO=UNDO.slice(-30);undoSave();syncUndo()}
 function wkoChange(id,label,fn){const before=WKO[id]?JSON.parse(JSON.stringify(WKO[id])):null;fn();wkoSave();wkoUndo(id,before,label)}
 const wkStrip=h=>{const d=document.createElement("div");d.innerHTML=String(h||"");return (d.textContent||"").replace(/\s+/g," ").trim().slice(0,80)};
-const wkWho=t=>wkStrip(t).replace(/^\(c\)\s*/i,"").replace(/\s*\((cc[^)]*|public domain)\)\s*$/i,"").replace(/,?\s*(some|no|all) rights reserved.*$/i,"").replace(/,?\s*uploaded by\s*/i," / ").trim()||"unbekannt";
 async function wkJson(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()}
+/*WK-LOOKUP*/
+const wkWho=t=>wkStrip(t).replace(/^\(c\)\s*/i,"").replace(/\s*\((cc[^)]*|public domain)\)\s*$/i,"").replace(/,?\s*(some|no|all) rights reserved.*$/i,"").replace(/,?\s*uploaded by\s*/i," / ").trim()||"unbekannt";
 const wkOkLic=l=>!!l&&!/fair use|non-free|all rights/i.test(l);
 const WK_BAD=/herbar|drawing|illustration|zeichnung|köhler|koehler|\bplates?\b|\btafel\b|\btab\.|journal|manuscript|\bletters?\b|\bpages?\b|\bseite\b|\bmaps?\b|\bkarte\b|\bstamps?\b|briefmarke|diagram|\bicons?\b|\blogo\b|\.svg|\.tif|\.gif|\bscan(ned)?\b|\bbooks?\b|\bbuch\b|bulletin|catalog|\btext\b|\bseeds?\b|\bseedlings?\b|\bsamen\b|\bfruits?\b|\bfruiting\b|\bfrucht\b|früchte|\bberr(y|ies)\b|\bbeeren?\b|\bbark\b|\brinde\b|\btrunk\b|\bstamm\b|pollen|microscop|mikroskop|disease|krankheit|\bpests?\b|\binsects?\b|insekt|\blarvae?\b|raupe|\bbees?\b|\bbienen?\b|butterfl|schmetterling|\bgalls?\b|\bgalle\b|\broots?\b|\bwurzeln?\b|\bbuds?\b|\bknospen?\b|\bbulbs?\b|\bzwiebeln?\b|\bwood\b|\bholz\b|\bstumps?\b|\bmature cones?\b|\bseed cones?\b|\bzapfen\b|\bfungus\b|\bfungi\b|\bpilz|\bspores?\b|\bsori\b|\bmarket\b|\bmarkt\b|\bfood\b|\bdish\b|\bdried\b|\bgetrocknet/i;
 /* Stichwörter je Organ – für Bildtitel und Ordnernamen */
@@ -1603,7 +1610,8 @@ async function wkCommons(la,k){
   const j=await wkJson(CM+"&generator=search&gsrnamespace=6&gsrlimit=25&gsrsearch="+encodeURIComponent(`"${la}" (${w}) filetype:bitmap`));
   return cmItems(j,la.split(" ")[0]).filter(x=>wkKindOf(x.t.replace(/^File:/,""))===k);
 }
-async function wkLookup(la,typ){
+/* Kandidaten je Reihe sammeln (ohne KI) – auch der Worker braucht das für die Nachtschicht */
+async function wkCands(la){
   const E={blatt:[],bluete:[],pflanze:[]};
   const wd=await wkData(la).catch(()=>({}));
   const cat=wd.cat||la;
@@ -1625,10 +1633,16 @@ async function wkLookup(la,typ){
   const seen=new Set(),cand=[];
   for(const [k] of WK_KINDS)pool[k]=pool[k].filter(x=>x&&x.u&&!seen.has(x.u)&&seen.add(x.u)).map(x=>({...x,k}));
   for(const [k] of WK_KINDS)cand.push(...pool[k].slice(0,WK_CHECK));
+  return {wd,pool,cand};
+}
+/*/WK-LOOKUP*/
+async function wkLookup(la,typ){
+  const {wd,pool,cand}=await wkCands(la);
   /* KI schaut jedes Foto an: Ganze Pflanze / Blatt / Blüte / anderes */
   let ver=null;try{ver=await wkVerify(la,cand,typ)}catch(e){ver=null}
   /* ohne KI-Prüfung (z. B. Tageslimit erreicht) nur 1 Tag merken, dann nochmals versuchen */
-  const out={w:wd.wiki||"",t:ver?Date.now():Date.now()-(WK_DAYS-1)*864e5,v:ver?1:0,pflanze:[],blatt:[],bluete:[]};
+  const teil=!!(ver&&ver.offen>0);
+  const out={w:wd.wiki||"",t:ver&&!teil?Date.now():Date.now()-(WK_DAYS-1)*864e5,v:ver?1:0,pflanze:[],blatt:[],bluete:[]};
   const clean=({t,z,k,...x})=>x;
   cand.forEach((x,i)=>{const v=ver&&ver[i];
     if(v==="x")return;
@@ -1637,11 +1651,13 @@ async function wkLookup(la,typ){
   /* ungeprüfte Reserve nur aus sicheren Quellen (Pl@ntNet-Organ, Commons-Ordner, iNaturalist «blüht») */
   /* geprüfte Fotos nach Qualitätsnote der KI (beste zuerst) */
   for(const [k] of WK_KINDS){const L=out[k].map((x,i)=>[x,i]);L.sort((a,b)=>((b[0].q??-1)-(a[0].q??-1))||a[1]-b[1]);out[k]=L.map(a=>a[0])}
+  /* Teil-Ergebnis: Reihen mit zu wenig geprüften Fotos mit noch offenen Fotos aus sicheren Quellen auffüllen (morgen kommt das geprüfte Ergebnis) */
+  if(teil)cand.forEach((x,i)=>{if(ver[i]==null&&x.z&&out[x.k].length<WK_N)out[x.k].push(clean(x))});
   /* ungeprüfte Reserve (sichere Quellen) nur, wenn gar keine KI-Prüfung möglich war: lieber weniger, dafür richtige Fotos */
   if(!ver)for(const [k] of WK_KINDS)for(const x of pool[k].slice(WK_CHECK))if(x.z&&out[k].length<WK_POOL)out[k].push(clean(x));
   return out;
 }
-/* Prüfen, was ein Foto zeigt. Öffentliche Seite: eigener Cloudflare-Dienst (/api/fotos-pruefen). Claude-Seite: Claude schaut die Fotos an. */
+/* Prüfen, was ein Foto zeigt: über das Foto-Gedächtnis der öffentlichen Seite (/api/fotos-pruefen). Claude-Seiten zeigen keine Internet-Fotos. */
 const WK_VQ=la=>`Look at this photo. It should show the plant "${la}". Decide what the photo MAINLY shows: the main subject that is in focus and fills most of the picture. Reply with exactly one word:
 PLANT = the whole plant or most of it, seen from some distance: a whole tree with crown and trunk, a whole shrub, a whole clump or rosette, a plant in a bed, a pot or in nature. A close-up of a single branch or twig is NOT PLANT.
 LEAF = close-up of leaves, needles or fronds, or a leafy twig or branch, where open flowers are not the main subject. Young shoots and autumn leaves count as LEAF.
@@ -1665,22 +1681,11 @@ async function wkVerify(la,cand,typ){
       if(!r)return null;if(r.status===429){WK_VLIM=Date.now()+36e5;return null}if(!r.ok)return null;
       const j=await r.json().catch(()=>null);return j&&Array.isArray(j.k)&&j.k.length===P.length?j:null}));
     if(res.every(x=>!x))return null;
+    /* offen = noch nicht geprüft (Kontingent leer → Nachtschicht) oder Anfrage fehlgeschlagen: dann nur 1 Tag merken */
+    let offen=0;res.forEach((j,pi)=>{offen+=j?(+j.offen||0):parts[pi].length});
     const ks=[],qs=[];res.forEach((j,pi)=>parts[pi].forEach((_,i)=>{const k=j&&j.k[i],q=j&&Array.isArray(j.q)?j.q[i]:null;ks.push(k==="pflanze"||k==="blatt"||k==="bluete"||k==="x"?k:null);qs.push(typeof q==="number"&&q>=0&&q<=4?q:null)}));
-    ks.q=qs;return ks;
-  }
-  if(SAMPLE){
-    let lim=null;try{lim=await SAMPLE.limits()}catch(e){}
-    if(!lim||!lim.images)return null;
-    const blobs=await Promise.all(cand.map(x=>fetch(x.u).then(r=>r.ok?r.blob():null).catch(()=>null)));
-    const idx=[],imgs=[];blobs.forEach((b,i)=>{if(b&&/^image\//.test(b.type)&&b.size<4e6){idx.push(i);imgs.push(b)}});
-    if(!imgs.length)return null;
-    const out=new Array(cand.length).fill(null);
-    for(let s0=0;s0<imgs.length;s0+=8){
-      const part=imgs.slice(s0,s0+8),pi=idx.slice(s0,s0+8);
-      const a=await SAMPLE.json(`${wkQ(la,typ)}\n\nYou get ${part.length} photos. Answer ONLY with a JSON array of ${part.length} words (PLANT, LEAF, FLOWER or OTHER), one per photo, in the same order.`,{images:part,modelTier:"default"});
-      const arr=Array.isArray(a)?a:[];pi.forEach((ci,j)=>{out[ci]=wkWord(arr[j])});
-    }
-    return out;
+    if(ks.every(k=>k===null))return null;
+    ks.q=qs;ks.offen=offen;return ks;
   }
   return null;
 }
@@ -3299,7 +3304,7 @@ function pdtPhotos(p){
     const list=(p.imgs||[]).filter(i=>i.k===k);if(!list.length)continue;
     h+=`<section class="gk" data-kind="${k}"><h3>${lab} <span class="n">${list.length}</span></h3><div class="gal">${list.map(im=>`<figure><img src="/_blob/${im.id}" alt="Foto von ${esc(p.la)}: ${esc(KIND_L[im.k])}" loading="lazy"></figure>`).join("")}</div></section>`;
   }
-  if(!p.deleted)h+=`<section class="gk wk" data-wiki="${esc(p.id)}"><h3>Fotos aus dem Internet</h3><p class="gnone">Fotos werden gesucht und geprüft …</p></section>`;
+  if(!p.deleted)h+=wkNet()?`<section class="gk wk" data-wiki="${esc(p.id)}"><h3>Fotos aus dem Internet</h3><p class="gnone">Fotos werden gesucht und geprüft …</p></section>`:wkClaude();
   return h?`<div class="gals pdt-gals">${h}</div>`:"";
 }
 /* Steckbrief bei «Pflanze des Tages»: Angaben und darunter die Fotos, erst sichtbar wenn man ihn öffnet */
@@ -3601,7 +3606,6 @@ function famOpen(){
    Welche Fotos: eigene Fotos zuerst; sonst wählt eine KI unter den geprüften Internet-Fotos das beste für eine Lernkarte. ---- */
 const KK_PICK="pkc:kkpick";
 const KK_ORG={pflanze:"the whole plant (habit)",blatt:"the leaves",bluete:"the flowers"};
-const kkQ=(la,k,n)=>`These ${n} photos show ${KK_ORG[k]} of the plant ${la}. Choose the ONE photo that is best for a printed learning flashcard for gardener apprentices: it must really show ${KK_ORG[k]} of ${la} clearly and typically, sharp, well lit, the subject large in the picture, little clutter, no text, no people. Answer ONLY with JSON like {"best":2} (photo number 1 to ${n}).`;
 const kkOwn=im=>{const u=`/_blob/${im.id}`;return u.startsWith("/")?new URL(u,location.href).href:u};
 async function kkAsk(p,ask){
   if(window.PK_API){
@@ -3609,16 +3613,6 @@ async function kkAsk(p,ask){
     let r=null;try{r=await fetch("/api/fotos-waehlen",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({la:p.la,typ:p.typ||"",items:ask.map(it=>({k:it.k,u:it.u}))})})}catch(e){return null}
     if(r.status===429){WK_VLIM=Date.now()+36e5;return null}if(!r.ok)return null;
     const j=await r.json().catch(()=>null);return j&&Array.isArray(j.b)&&j.b.length===ask.length?j.b:null}
-  if(SAMPLE){
-    let lim=null;try{lim=await SAMPLE.limits()}catch(e){}if(!lim||!lim.images)return null;
-    const res=[];
-    for(const it of ask){
-      const blobs=await Promise.all(it.u.map(u=>fetch(u).then(r=>r.ok?r.blob():null).catch(()=>null)));
-      const idx=[],imgs=[];blobs.forEach((b,i)=>{if(b&&/^image\//.test(b.type)&&b.size<4e6){idx.push(i);imgs.push(b)}});
-      if(imgs.length<2){res.push(idx.length?idx[0]:0);continue}
-      let a=null;try{a=await SAMPLE.json(kkQ(p.la,it.k,imgs.length),{images:imgs,modelTier:"default"})}catch(e){a=null}
-      const n=a&&Number.isInteger(+a.best)?+a.best-1:-1;res.push(n>=0&&n<idx.length?idx[n]:idx[0])}
-    return res}
   return null}
 async function kkPhotos(list,job,step){
   let picks={};try{picks=JSON.parse(localStorage.getItem(KK_PICK)||"{}")||{}}catch(e){picks={}}
@@ -3628,7 +3622,7 @@ async function kkPhotos(list,job,step){
     const r={};
     for(const [k] of WK_KINDS){const own=(p.imgs||[]).find(i=>i.k===k);if(own)r[k]=kkOwn(own)}
     const need=WK_KINDS.map(x=>x[0]).filter(k=>!r[k]);
-    if(need.length&&!wkOff(p.id)){
+    if(need.length&&!wkOff(p.id)&&wkNet()){
       const key=p.id+"|"+p.la;let o=WK[key]&&Date.now()-WK[key].t<WK_DAYS*864e5?WK[key]:null;
       if(!o&&neu<60&&navigator.onLine!==false){neu++;try{o=await wkGet(p)}catch(e){o=null}}
       if(o){
