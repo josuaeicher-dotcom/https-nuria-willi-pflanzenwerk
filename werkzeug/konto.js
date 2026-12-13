@@ -20,7 +20,7 @@ function dClear(){try{localStorage.removeItem(DK)}catch(e){}}
 const kIn=()=>{try{return localStorage.getItem("pkk:in")||""}catch(e){return ""}};
 function kInSet(u){try{u?localStorage.setItem("pkk:in",u.email||"1"):localStorage.removeItem("pkk:in")}catch(e){}}
 var authDa=false,kWarte=false,kAbmelden=false;
-function syncSoon(){syncDirty=true;clearTimeout(syncTimer);syncTimer=setTimeout(syncUp,1500);kontoInfo()}
+function syncSoon(){syncDirty=true;clearTimeout(syncTimer);syncTimer=setTimeout(syncUp,1500);kontoInfo();fgBald()}
 const lokalDaten=()=>{const d={};syncKeys().forEach(k=>{const v=localStorage.getItem(k);if(v!=null)d[k]=v});return d};
 /* Mitten im Lernen, im Lerntest, beim Auswählen von Pflanzen oder in einem Steckbrief: dann die Seite nicht neu laden.
    «Meine Listen», die Einstellungen davor und der Fortschritt zählen nicht: dort wird nach dem Neuladen dieselbe Ansicht wieder geöffnet. */
@@ -109,7 +109,39 @@ async function kontoVersionen(){
   if(!fbUser||!FB)return [];
   try{const s=await FB.getDoc(vIndex());return s.exists()&&Array.isArray((s.data()||{}).liste)?s.data().liste.filter(x=>x&&+x.t):[]}catch(e){return []}
 }
+/* ---- Angemeldet bleiben. Der Browser kann den Anmelde-Speicher leeren (Platz knapp, Safari nach 7 Tagen ohne Besuch,
+   Seite aus einer anderen App geöffnet). Dann: 1) mit dem im Browser gespeicherten Passwort still wieder anmelden (Chrome),
+   2) sonst oben deutlich zeigen «nicht angemeldet» mit Anmelden-Knopf, damit Änderungen nicht nur auf diesem Gerät bleiben. ---- */
+const kBekannt=()=>{try{return !!(kMails().length||localStorage.getItem("pk:uid")||kIn())}catch(e){return false}};
+const kInApp=()=>/FBAN|FBAV|Instagram|Line\/|; wv\)|TikTok|Snapchat|GSA\//.test(navigator.userAgent||"");
+let kBandZu=false,kAutoVersucht=false,kAutoFertig=false;
+function kMerkPw(mail,pw){
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch(e){}
+  try{if(window.PasswordCredential&&navigator.credentials&&mail&&pw)navigator.credentials.store(new PasswordCredential({id:mail,password:pw,name:mail})).catch(()=>{})}catch(e){}
+}
+async function kAutoAnmelden(){
+  if(kAutoVersucht||fbUser||!fbReady||window.PK_ANSICHT||!kBekannt()){kAutoFertig=true;kontoInfo();return false}kAutoVersucht=true;
+  try{
+    if(!window.PasswordCredential||!navigator.credentials)return false;
+    const c=await navigator.credentials.get({password:true,mediation:"silent"});
+    if(!c||!c.id||!c.password||fbUser)return false;
+    await FB.signInWithEmailAndPassword(FB.auth,c.id,c.password);kRemember(c.id);toast("Du bist wieder angemeldet.");return true;
+  }catch(e){return false}
+  finally{kAutoFertig=true;kontoInfo()}
+}
+function kBand(){
+  let b=$("anmeldBand");
+  const zeigen=authDa&&!fbUser&&!window.PK_ANSICHT&&!kBandZu&&(kBekannt()||kInApp())&&(kAutoFertig||!fbReady||!window.PasswordCredential);   /* erst nach dem Versuch, still anzumelden */
+  if(!zeigen){if(b)b.hidden=true;return}
+  if(!b){b=document.createElement("div");b.id="anmeldBand";b.setAttribute("role","region");b.setAttribute("aria-label","Nicht angemeldet");
+    b.addEventListener("click",e=>{const x=e.target.closest("[data-ab]");if(!x)return;if(x.dataset.ab==="zu"){kBandZu=true;b.hidden=true;return}kontoOpen()});
+    const y=scrollY;document.body.prepend(b);if(y<5)requestAnimationFrame(()=>scrollTo(0,0))}   /* der Browser würde sonst um die Höhe des Bandes weiterscrollen */
+  b.innerHTML=`<span><b>Du bist nicht angemeldet.</b> ${kInApp()?"Du hast die Seite in einer anderen App geöffnet. Öffne sie im Browser (Chrome), dort bist du angemeldet. Sonst bleibt":"Was du jetzt änderst, bleibt"} nur auf diesem Gerät, bis du dich anmeldest.</span><span class="ab-k"><button type="button" data-ab="an">Anmelden</button><button type="button" data-ab="zu" aria-label="Hinweis für jetzt ausblenden">Später</button></span>`;
+  b.hidden=false;
+}
+{const st=document.createElement("style");st.textContent="#anmeldBand{position:relative;z-index:59;overflow-anchor:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;padding:10px 16px;background:#7a4b00;color:#fff;font-size:.95rem;line-height:1.4}#anmeldBand[hidden]{display:none}#anmeldBand .ab-k{display:flex;gap:8px}#anmeldBand button{background:transparent;color:inherit;border:1.5px solid currentColor;border-radius:999px;padding:6px 14px;font:inherit;cursor:pointer;min-height:40px}#anmeldBand button[data-ab=an]{background:#fff;color:#5a3700;font-weight:700}#anmeldBand button:focus-visible{outline:3px solid #fff;outline-offset:2px}";document.head.appendChild(st)}
 function kontoInfo(msg){
+  kBand();
   const b=$("kontoBtn"),i=$("kontoInfo");if(!b)return;
   const warte=!fbUser&&!authDa&&!!kIn();b.textContent=fbUser?"Konto ✓":warte?"Konto …":"Konto";b.classList.toggle("in",!!fbUser);
   b.setAttribute("aria-label",fbUser?"Konto: "+fbUser.email:"Anmelden oder Konto erstellen");
@@ -142,6 +174,7 @@ function kontoOpen(){
 <div class="qrow"><button type="button" class="btn" data-k="switch">Konto wechseln</button><button type="button" class="btn danger" data-k="out">Abmelden</button></div>
 ${others.length?`<p class="qhint">Wechseln zu: ${others.map(m=>`<button type="button" class="linkbtn" data-k="switch" data-mail="${esc(m)}">${esc(m)}</button>`).join(" · ")}</p>`:""}
 <p class="qhint">Beim Wechseln oder Abmelden wird zuerst alles im Konto gespeichert, dann wird dieses Gerät geleert. Deine Daten bleiben sicher im Konto.</p>
+${FG_AN?`<h3 id="kFgT">Freigabe-Code</h3><div id="kFg">${fgHtml()}</div>`:""}
 <p class="qhint"><button type="button" class="linkbtn" data-k="staende" aria-expanded="false" aria-controls="kStaende">Ältere Stände ansehen und wiederherstellen …</button></p><div id="kStaende" hidden></div>
 <p class="qhint"><button type="button" class="linkbtn" data-k="pwmail">Passwort ändern …</button> · <button type="button" class="linkbtn" data-k="del">Konto löschen …</button></p>
 <div id="kDel"${kDelLink?"":" hidden"}><h3>Konto endgültig löschen</h3>
@@ -158,19 +191,21 @@ ${others.length?`<p class="qhint">Zuletzt hier benutzt: ${others.map(m=>`<button
 <div class="fld"><label for="kPw">Passwort (mindestens 6 Zeichen)</label><input type="password" id="kPw" autocomplete="current-password" required></div>
 <p class="qmsg" id="kMsg" role="alert"></p>
 <div class="qrow"><button type="submit" class="btn primary" data-k="in">Anmelden</button><button type="button" class="btn" data-k="new">Neues Konto erstellen</button></div>
-<p class="qhint"><button type="button" class="linkbtn" data-k="reset">Passwort vergessen?</button></p></form><p class="qhint"><button type="button" class="linkbtn" data-k="staende" aria-expanded="false" aria-controls="kStaende">Ältere Stände ansehen und wiederherstellen …</button></p><div id="kStaende" hidden></div>`;
-  d.hidden=false;qzInert(true);
-  const mi=$("kMail");if(mi&&pre){mi.value=pre;const pw=$("kPw");if(pw){pw.focus();$("konto").scrollTop=0;return}}
+<p class="qhint"><button type="button" class="linkbtn" data-k="reset">Passwort vergessen?</button></p></form>${FG_AN?fgEingabeHtml():""}<p class="qhint"><button type="button" class="linkbtn" data-k="staende" aria-expanded="false" aria-controls="kStaende">Ältere Stände ansehen und wiederherstellen …</button></p><div id="kStaende" hidden></div>`;
+  d.hidden=false;qzInert(true);if(fbUser&&FG_AN)fgInfo();
+  const mi=$("kMail");if(mi&&!pre&&!fbUser&&others[0])pre=others[0];   /* zuletzt hier benutzte E-Mail schon eintragen */
+  if(mi&&pre){mi.value=pre;const pw=$("kPw");if(pw){pw.focus();$("konto").scrollTop=0;return}}
   const f=c.querySelector("input,button");if(f)f.focus();$("konto").scrollTop=0;
 }
 /* Lerndokus sind privat: nach der Anmeldung den Zugang holen (Cookie), danach die Liste neu laden */
-function pwZugangHolen(u){if(!u||!u.getIdToken)return;u.getIdToken().then(t=>fetch("/api/pw-zugang",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token:t})})).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.ok&&typeof PWLp!=="undefined"){PWL=null;PWLp=null}}).catch(()=>{})}
+function pwZugangHolen(u){if(!u||!u.getIdToken)return;u.getIdToken().then(t=>fetch("/api/pw-zugang",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token:t})})).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.ok&&typeof PWLp!=="undefined"){PWL=null;PWLp=null;/* Übersicht offen und noch leer geladen: neu zeichnen */const d=document.getElementById("pwBox");if(d&&d.open&&typeof PWC!=="undefined"&&PWC===null&&typeof pwOpen==="function")pwOpen()}}).catch(()=>{})}
 function pwZugangWeg(){fetch("/api/pw-zugang",{method:"DELETE"}).catch(()=>{});if(typeof PWLp!=="undefined"){PWL=null;PWLp=null}}
 function kontoClose(){$("konto").hidden=true;qzInert(false);try{$("kontoBtn").focus()}catch(e){}}
 async function kontoClick(e){
   const b=e.target.closest("[data-k]");if(!b)return;
   const a=b.dataset.k,m=$("kMsg"),say=t=>{if(m)m.textContent=t};
   if(a==="close")return kontoClose();
+  if(a.startsWith("fg"))return a==="fgans"?fgAnsehen(b):fgKlick(a,b);
   if(a==="pick"){const mi=$("kMail");if(mi){mi.value=b.dataset.mail||"";const pw=$("kPw");if(pw)pw.focus()}return}
   if(a==="del"){const k=$("kDel");if(k){k.hidden=false;const g=k.querySelector("[data-k=delmail],[data-k=delgo]");if(g)g.focus()}return}
   if(a==="delno"){kDelLink="";const k=$("kDel");if(k)k.hidden=true;return}
@@ -190,8 +225,8 @@ async function kontoClick(e){
   if(!FB){say("Die Anmeldung ist gerade nicht erreichbar. Bist du online?");return}
   const mail=($("kMail")||{}).value||"",pw=($("kPw")||{}).value||"";
   try{
-    if(a==="in"){say("Wird angemeldet …");await FB.signInWithEmailAndPassword(FB.auth,mail.trim(),pw);kRemember(mail);kontoClose();toast("Angemeldet.")}
-    else if(a==="new"){say("Konto wird erstellt …");await FB.createUserWithEmailAndPassword(FB.auth,mail.trim(),pw);kRemember(mail);kontoClose();toast("Konto erstellt. Alles wird jetzt online gespeichert.")}
+    if(a==="in"){say("Wird angemeldet …");await FB.signInWithEmailAndPassword(FB.auth,mail.trim(),pw);kRemember(mail);kMerkPw(mail.trim(),pw);kontoClose();toast("Angemeldet.")}
+    else if(a==="new"){say("Konto wird erstellt …");await FB.createUserWithEmailAndPassword(FB.auth,mail.trim(),pw);kRemember(mail);kMerkPw(mail.trim(),pw);kontoClose();toast("Konto erstellt. Alles wird jetzt online gespeichert.")}
     else if(a==="switch"){
       say("Wird gespeichert und gewechselt …");
       if(syncDirty){clearTimeout(syncTimer);await syncUp()}
@@ -258,6 +293,112 @@ async function staendeZeigen(){
 }
 {const st=document.createElement("style");st.textContent=".kst{list-style:none;margin:6px 0 10px;padding:0;display:grid;gap:6px}.kst li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:12px}.kst .btn{flex:none;min-height:44px}";document.head.appendChild(st)}
 function armBk2(b){if(b.dataset.arm==="1")return true;b.dataset.arm="1";b.textContent="Wirklich abmelden?";setTimeout(()=>{b.dataset.arm="";b.textContent="Abmelden"},5000);return false}
+/* ---- Freigabe-Code (nur Josuas Seite): Josua macht einen 6-stelligen Code, 3 Tage gültig. Wer ihn eingibt, sieht seinen Stand, nur lesen.
+   Solange ein Code gilt, schickt diese Seite nach Änderungen den Stand, eigene Fotos und eigene Lerndokus an den Server (/api/freigabe…).
+   Besucher: siehe ganz oben im Kopf (Besucher-Ansicht, alles nur im Arbeitsspeicher). ---- */
+const FG_AN=KONTO_DOK==="josua";   /* den Freigabe-Code gibt es nur auf Josuas Seite (dort hat der Server die Freigabe) */
+const FG_KEY="pkc:freigabe",FG_DOK="pkc:fgdok";
+let FG={info:null,laeuft:false,nochmal:false,timer:0,fehler:""};
+const fgLokal=()=>{try{const o=JSON.parse(localStorage.getItem(FG_KEY)||"null");return o&&o.bis>Date.now()?o:null}catch(e){return null}};
+const fgLokalSetz=o=>{try{o?localStorage.setItem(FG_KEY,JSON.stringify(o)):(localStorage.removeItem(FG_KEY),localStorage.removeItem(FG_DOK))}catch(e){}};
+async function fgRuf(pfad,body){
+  if(!fbUser||!fbUser.getIdToken)throw new Error("anmelden");
+  const token=await fbUser.getIdToken();
+  const r=await fetch("/api/freigabe"+pfad,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...body,token})});
+  if(r.status===403)throw new Error("konto");
+  if(!r.ok)throw new Error("netz");
+  return r.json();
+}
+const fgZeit=t=>new Date(t).toLocaleString("de-CH",{weekday:"short",day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"});
+function fgStandDaten(){const o={};for(const k of syncKeys()){const v=localStorage.getItem(k);if(v!=null)o[k]=v}return o}
+/* alle Foto-ids (eigene Fotos im Konto) aus der Pflanzenliste */
+function fgFotoIds(){const s=new Set();try{for(const p of ALL)for(const im of (p.imgs||[]))if(im&&/^[0-9a-f]{32}$/.test(String(im.id||"")))s.add(String(im.id))}catch(e){}return [...s]}
+async function fgFotoHol(id){
+  if(IMGS.has(id)&&String(IMGS.get(id)).startsWith("data:"))return IMGS.get(id);
+  try{const s=await FB.getDoc(FB.doc(FB.db,"nutzer",fbUser.uid,"fotos",id));if(s.exists()&&typeof s.data().d==="string")return s.data().d}catch(e){}
+  return null;
+}
+/* Stand senden (gebündelt; läuft immer nur einmal gleichzeitig) */
+function fgBald(ms){if(!FG_AN||!fgLokal()||!fbUser||window.PK_ANSICHT)return;clearTimeout(FG.timer);FG.timer=setTimeout(()=>fgSenden().catch(()=>{}),ms==null?4000:ms)}
+async function fgSenden(){
+  if(!fgLokal()||!fbUser||window.PK_ANSICHT)return false;
+  if(FG.laeuft){FG.nochmal=true;return false}
+  FG.laeuft=true;FG.fehler="";
+  try{
+    const t=Date.now(),r=await fgRuf("/stand",{data:fgStandDaten(),t});
+    if(!r.ok){fgLokalSetz(null);FG.info=null;fgZeigen();return false}   /* Code gibt es nicht mehr (abgelaufen oder auf einem anderen Gerät gelöscht) */
+    FG.info={...(FG.info||fgLokal()),t};fgZeigen();
+    /* Fotos und eigene Lerndokus: nur was noch fehlt oder neuer ist */
+    const da=await fgRuf("/fotos",{});const hat=new Set(da.ids||[]);
+    for(const id of fgFotoIds()){if(hat.has(id))continue;const d=await fgFotoHol(id);if(d&&d.length<800000)await fgRuf("/foto",{id,d}).catch(()=>{})}
+    let gesendet={};try{gesendet=JSON.parse(localStorage.getItem(FG_DOK)||"{}")||{}}catch(e){}
+    const dokHat=new Set(da.dokus||[]);
+    for(const doc of (await pwDocs()).filter(x=>x.own&&x.t)){
+      if(dokHat.has(doc.id)&&gesendet[doc.id]===doc.t)continue;
+      const inh=await pwInhalt(doc).catch(()=>null);if(!inh||!inh.html)continue;
+      const r2=await fgRuf("/doku",{id:doc.id,html:JSON.stringify({html:inh.html,text:inh.text||"",t:doc.t})}).catch(()=>null);
+      if(r2&&r2.ok){gesendet[doc.id]=doc.t;try{localStorage.setItem(FG_DOK,JSON.stringify(gesendet))}catch(e){}}
+    }
+    return true;
+  }catch(e){FG.fehler=e.message==="konto"?"konto":"netz";fgZeigen();return false}
+  finally{FG.laeuft=false;if(FG.nochmal){FG.nochmal=false;fgBald(1500)}}
+}
+/* Teil im Konto-Fenster (angemeldet) */
+function fgHtml(){
+  const i=FG.info;
+  if(FG.fehler==="konto")return `<p class="qhint">Den Freigabe-Code gibt es nur für das Konto, dem diese Seite gehört.</p>`;
+  if(!i)return `<p class="qhint">Mit einem Code können andere (zum Beispiel im ÜK) alles anschauen, was du hier hast: Pflanzen, Listen, Lernstand, Fortschritt und Pflanzenwerk. Ändern können sie nichts. Der Code gilt 3 Tage.</p>
+<div class="qrow"><button type="button" class="btn primary" data-k="fgneu">Code erstellen</button></div>`;
+  const c=String(i.code||"").replace(/\D/g,"").slice(0,6),z=c.slice(0,3)+" "+c.slice(3);
+  return `<p class="fg-code" aria-label="Code ${c.split("").join(" ")}">${z}</p>
+<p class="qhint">Gültig bis ${esc(fgZeit(i.bis))}. Wer ihn auf dieser Seite unter «Konto» → «Mit Code ansehen» eingibt, sieht alles, kann aber nichts ändern.</p>
+<p class="qhint" role="status">${FG.laeuft?"Stand wird gesendet …":i.t?"Dein Stand von "+esc(fgZeit(i.t))+" ist freigegeben.":"Stand wird gleich gesendet …"}${FG.fehler==="netz"?" Senden ging gerade nicht (keine Verbindung?), es wird später nochmals versucht.":""}</p>
+<div class="qrow"><button type="button" class="btn" data-k="fgsenden">Stand jetzt senden</button><button type="button" class="btn" data-k="fgneu">Neuer Code</button><button type="button" class="btn danger" data-k="fgweg">Code löschen</button></div>`;
+}
+function fgZeigen(){const b=$("kFg");if(b)b.innerHTML=fgHtml()}
+async function fgInfo(){
+  if(!FG_AN||!fbUser||window.PK_ANSICHT)return;
+  try{const r=await fgRuf("",{});FG.fehler="";FG.info=r.info||null;fgLokalSetz(FG.info?{bis:FG.info.bis}:null)}
+  catch(e){FG.fehler=e.message==="konto"?"konto":"";if(!FG.fehler)FG.info=fgLokal()?{...fgLokal(),...(FG.info||{})}:null}
+  fgZeigen();
+  if(FG.info&&FG.info.code)fgBald(4000);   /* erst nach dem Abgleich senden, damit nie ein älterer Stand einen neueren ersetzt */
+}
+async function fgKlick(a,b){
+  const m=$("kMsg"),say=t=>{if(m)m.textContent=t};
+  try{
+    if(a==="fgneu"){
+      if(FG.info&&b.dataset.arm!=="1"){b.dataset.arm="1";b.textContent="Wirklich neuer Code? Der alte geht dann nicht mehr";setTimeout(()=>{b.dataset.arm="";b.textContent="Neuer Code"},5000);return}
+      b.disabled=true;const r=await fgRuf("",{was:"neu"});FG.info={code:r.code,bis:r.bis,t:0};fgLokalSetz({bis:r.bis});
+      try{localStorage.removeItem(FG_DOK)}catch(e){}
+      fgZeigen();await fgSenden();say("");return;
+    }
+    if(a==="fgweg"){
+      if(b.dataset.arm!=="1"){b.dataset.arm="1";b.textContent="Wirklich löschen?";setTimeout(()=>{b.dataset.arm="";b.textContent="Code löschen"},5000);return}
+      await fgRuf("",{was:"weg"});FG.info=null;fgLokalSetz(null);fgZeigen();toast("Code gelöscht. Niemand kann deinen Stand mehr ansehen.");return;
+    }
+    if(a==="fgsenden"){b.disabled=true;const ok=await fgSenden();b.disabled=false;if(ok)toast("Stand gesendet");return}
+  }catch(e){say(e.message==="konto"?"Den Freigabe-Code gibt es nur für das Konto, dem diese Seite gehört.":"Das ging gerade nicht. Bist du online?");b.disabled=false}
+}
+/* Besucher: Code eingeben (im Konto-Fenster, abgemeldet) */
+function fgEingabeHtml(){return `<h3 id="fgAnsT">Mit Code ansehen</h3>
+<p class="qhint">Hat dir jemand einen Code für diese Seite gegeben? Dann kannst du damit alles anschauen, ohne Konto.</p>
+<form id="fgForm" onsubmit="return false"><div class="fld"><label for="fgCode">6-stelliger Code</label><input id="fgCode" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]*" placeholder="123 456" aria-describedby="fgMsg"></div>
+<p class="qmsg" id="fgMsg" role="alert"></p><div class="qrow"><button type="submit" class="btn primary" data-k="fgans">Ansehen</button></div></form>`}
+async function fgAnsehen(b){
+  const i=$("fgCode"),m=$("fgMsg"),say=t=>{if(m)m.textContent=t};
+  const code=String(i&&i.value||"").replace(/\D/g,"");
+  if(code.length!==6){say("Der Code hat 6 Ziffern.");if(i)i.focus();return}
+  b.disabled=true;say("");
+  try{
+    const r=await fetch("/api/freigabe/ansehen",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({code})});
+    const j=await r.json().catch(()=>({}));
+    if(r.ok&&j.ok){try{sessionStorage.setItem("pk:ansehen","1")}catch(e){}location.reload();return}
+    if(r.status===429)say(j.gesperrt?"Zu viele falsche Versuche. Warte 15 Minuten und versuche es dann nochmals.":"Zu viele Anfragen. Bitte eine Minute warten.");
+    else say("Dieser Code stimmt nicht oder gilt nicht mehr."+(Number.isInteger(j.rest)&&j.rest<=3?" Noch "+j.rest+" Versuche.":""));
+  }catch(e){say("Das ging gerade nicht. Bist du online?")}
+  b.disabled=false;if(i){i.focus();i.select()}
+}
+{const st=document.createElement("style");st.textContent=".fg-code{font-size:2.2rem;font-weight:700;letter-spacing:.12em;font-variant-numeric:tabular-nums;margin:8px 0 4px;color:var(--accent)}#kFg{margin:4px 0 12px}";document.head.appendChild(st)}
 async function kontoStart(){
   setTimeout(()=>{if(!authDa){authDa=true;kontoInfo();if(kWarte){kWarte=false;kontoOpen()}}},12000);
   try{
@@ -271,14 +412,27 @@ async function kontoStart(){
     let first=true;
     U.onAuthStateChanged(FB.auth,u=>{const warIn=kIn();fbUser=u||null;authDa=true;kInSet(u);
       if(!u&&warIn&&!kAbmelden)setTimeout(()=>toast("Du bist nicht mehr angemeldet. Bitte melde dich nochmals an, deine Daten sind im Konto."),600);
-      if(kWarte){kWarte=false;setTimeout(kontoOpen,0)}kontoInfo();kDelPruefen(u);if(typeof fotoGate==="function")fotoGate();if(fbUser){syncDown(first);pwZugangHolen(fbUser)}first=false});
-    document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&fbUser)syncDown(false);if(document.visibilityState==="hidden"&&fbUser&&(syncDirty||dGet().length)){clearTimeout(syncTimer);syncUp()}});
+      if(kWarte){kWarte=false;setTimeout(kontoOpen,0)}kontoInfo();kDelPruefen(u);if(typeof fotoGate==="function")fotoGate();if(fbUser){syncDown(first);pwZugangHolen(fbUser);if(first||!FG.info)fgInfo();try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch(e){}}else if(first)kAutoAnmelden();first=false});
+    document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&fbUser){syncDown(false);if(FG_AN)fgInfo()}if(document.visibilityState==="hidden"&&fbUser&&(syncDirty||dGet().length)){clearTimeout(syncTimer);syncUp()}});
   }catch(e){fbReady=false;authDa=true;kontoInfo(navigator.onLine===false?"Offline: Anmelden geht wieder, sobald du Internet hast.":"")}
 }
 $("kontoBtn").onclick=kontoOpen;
 $("kontoCard").addEventListener("click",kontoClick);
 $("konto").addEventListener("keydown",e=>{if(e.key==="Escape")kontoClose()});
-kontoInfo();kontoStart();
+/* Besucher-Ansicht (Freigabe-Code): kein Konto, kein Abgleich */
+if(!window.PK_ANSICHT){kontoInfo();kontoStart()}
+/* Besucher-Ansicht: Band oben mit «Ansicht beenden»; Meldung, wenn der Code nicht mehr gilt */
+(function(){
+  let ende="";try{ende=sessionStorage.getItem("pk:ansehenEnde")||"";sessionStorage.removeItem("pk:ansehenEnde")}catch(e){}
+  if(ende)setTimeout(()=>toast(ende==="abgelaufen"?"Der Code gilt nicht mehr (abgelaufen oder gelöscht). Du siehst wieder die normale Seite.":ende==="leer"?"Für diesen Code ist noch nichts freigegeben. Versuch es in einer Minute nochmals.":"Die freigegebene Ansicht konnte nicht geladen werden. Bist du online?"),500);
+  const A=window.PK_ANSICHT;if(!A)return;
+  const b=document.createElement("div");b.id="ansBand";b.setAttribute("role","region");b.setAttribute("aria-label","Freigabe-Ansicht");
+  b.innerHTML=`<span>Du schaust diese Seite mit einem <b>Freigabe-Code</b> an. Nur anschauen: hier wird nichts gespeichert.${A.t?" Stand vom "+esc(fgZeit(A.t))+".":""}</span><button type="button" id="ansEnde">Ansicht beenden</button>`;
+  const y=scrollY;document.body.prepend(b);if(y<5)requestAnimationFrame(()=>scrollTo(0,0));
+  $("ansEnde").addEventListener("click",async()=>{try{sessionStorage.removeItem("pk:ansehen")}catch(e){}try{await fetch("/api/freigabe/ansehen",{method:"DELETE"})}catch(e){}location.reload()});
+  /* läuft der Code ab, während die Seite offen ist: zurück zur normalen Seite */
+  if(A.bis)setTimeout(()=>{try{sessionStorage.removeItem("pk:ansehen");sessionStorage.setItem("pk:ansehenEnde","abgelaufen")}catch(e){}location.reload()},Math.max(1000,Math.min(A.bis-Date.now(),2147483647)));
+})();
 try{if(sessionStorage.getItem("pkk:gone")){sessionStorage.removeItem("pkk:gone");setTimeout(()=>toast("Dein Konto ist gelöscht."),400)}}catch(e){}
 /* nach dem Neuladen wegen eines Abgleichs dieselbe Ansicht wieder öffnen */
 try{const a=sessionStorage.getItem("pkk:ansicht");if(a){sessionStorage.removeItem("pkk:ansicht");setTimeout(()=>{try{if(a==="lz:lists")lzOpenLists();else if(a==="lz:fort"){const b=$("fortBtn");if(b)b.click()}else if(a.startsWith("lz:")){const b=$("lernBtn");if(b)b.click()}else if(a.startsWith("qz:")){const b=$("quizBtn");if(b)b.click()}}catch(e){}},300)}}catch(e){}

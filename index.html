@@ -65,7 +65,7 @@ h1,h2,h3{text-wrap:balance}
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link id="gfont" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Courier+Prime:ital,wght@0,400;0,700;1,400;1,700&family=EB+Garamond:ital,wght@0,400;0,500;0,700;1,400;1,500&display=swap" rel="stylesheet" media="print"><script>(()=>{const l=document.getElementById("gfont");if(l.sheet)l.media="all";else if(l.sheet)l.media="all";else if(l.sheet)l.media="all";else if(l.sheet)l.media="all";else if(l.sheet)l.media="all";else if(l.sheet)l.media="all";else if(l.sheet)l.media="all";else if(l.sheet)l.media="all";else if(l.sheet)l.media="all";else if(l.sheet)l.media="all";else if(l.sheet)l.media="all";else if(l.sheet)l.media="all";else l.addEventListener("load",()=>{l.media="all"})})()</script>
+<link id="gfont" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Courier+Prime:ital,wght@0,400;0,700;1,400;1,700&family=EB+Garamond:ital,wght@0,400;0,500;0,700;1,400;1,500&display=swap" rel="stylesheet" media="print"><script>(()=>{const l=document.getElementById("gfont");if(l.sheet)l.media="all";else l.addEventListener("load",()=>{l.media="all"})})()</script>
 <style>
 /* Layout: eine Spalte mit Suchleiste oben, danach Pflanzenschilder wie Gärtnerei-Etiketten. Latein gross und kursiv, Blütezeit als Monatsleiste. */
 :root{
@@ -282,6 +282,7 @@ dd{margin:0;overflow-wrap:anywhere}
 .fsec[open]>summary::before{transform:translateY(-4px) rotate(45deg)}
 .fst{font:500 1.12rem/1.2 var(--display)}
 .fsum{margin-left:auto;color:var(--accent);font-size:.86rem;font-weight:600;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:55%}
+#filters .fsum{display:block;margin-top:0;padding:0;border:0;border-radius:0;background:none}#filters .fsum:empty{display:none}
 .fsec>:not(summary){margin:0 14px}
 .fsec[open]{padding-bottom:12px}
 .fsec .fg+.fg{margin-top:10px}
@@ -508,7 +509,7 @@ button.opt:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .menu[open]>summary{border-color:var(--accent);background:var(--accent-soft)}
 .menu-p{position:absolute;left:0;top:calc(100% + 6px);z-index:30;min-width:230px;display:flex;flex-direction:column;gap:6px;padding:8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
 .menu-p>.btn{justify-content:flex-start;text-align:left;width:100%}
-.menu-p .farbwahl{margin:4px 0 0}
+.menu-p .farbwahl{margin:0}.menu-p .farbwahl>summary{display:flex;width:100%;min-height:36px;padding:5px 10px;border:0;border-radius:4px;background:transparent;color:var(--ink);font:400 .88rem/1.2 var(--mono,inherit)}.menu-p .farbwahl>summary:hover{background:var(--off)}.menu-p .farbwahl[open]>summary{border:0}
 #mMehr .menu-p{left:auto;right:0}
 @media (max-width:600px){.tools{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;mask-image:none;padding:0;margin:0 0 8px}#mMehr .menu-p{max-width:calc(100vw - 32px)}.tools{gap:6px}.tools>.btn,.tools>.menu>summary{padding-left:10px;padding-right:10px}}
 .hero .row #kontoBtnX{margin-left:auto}
@@ -1127,7 +1128,11 @@ function setupUI(){
   $("active").addEventListener("click",e=>{const b=e.target.closest("button");if(b)removeFilter(b.dataset.k,b.dataset.v)});
   $("vnote").addEventListener("click",e=>{if(e.target.id==="vnoteBtn"){$("vbtn").click();$("vpanel").scrollIntoView({block:"nearest"})}});
   $("fShow").onclick=()=>{$("filters").hidden=true;$("fbtn").setAttribute("aria-expanded","false");const t=$("active").hidden?$("count"):$("active"),bar=document.querySelector(".bar").getBoundingClientRect().bottom;window.scrollTo({top:Math.max(0,t.getBoundingClientRect().top+scrollY-bar-6)})};
-  $("fbtn").onclick=()=>{if(!$("vpanel").hidden){$("vpanel").hidden=true;$("vbtn").setAttribute("aria-expanded","false")}const h=$("filters").hidden;$("filters").hidden=!h;$("fbtn").setAttribute("aria-expanded",String(h))};
+  /* Auf dem Handy liegt die Suchleiste oft ganz unten: ein geöffnetes Panel dann sichtbar machen (unter die klebende Leiste rollen) */
+  const panelZeigen=el=>requestAnimationFrame(()=>{if(el.hidden)return;const r=el.getBoundingClientRect();if(r.top<innerHeight-140)return;
+    const bar=document.querySelector(".bar"),bb=bar&&getComputedStyle(bar).position==="sticky"?bar.offsetHeight:0;
+    window.scrollTo({top:Math.max(0,scrollY+r.top-bb-8),behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"})});
+  $("fbtn").onclick=()=>{if(!$("vpanel").hidden){$("vpanel").hidden=true;$("vbtn").setAttribute("aria-expanded","false")}const h=$("filters").hidden;$("filters").hidden=!h;$("fbtn").setAttribute("aria-expanded",String(h));if(h)panelZeigen($("filters"))};
   /* Angaben ein- und ausblenden (gilt für alle Karten, bleibt auf diesem Gerät gespeichert) */
   SHOW.forEach(([k,l])=>{
     const b=document.createElement("button");b.type="button";b.className="chip big vt";b.dataset.v=k;b.setAttribute("aria-pressed","true");b.innerHTML=`<span class="vk" aria-hidden="true"></span>${esc(l)}`;
@@ -1136,7 +1141,7 @@ function setupUI(){
   });
   $("vAll").onclick=()=>{S.show=new Set(SHOW_ID);S.peek.clear();saveShow();render()};
   $("vNone").onclick=()=>{S.show=new Set();S.peek.clear();saveShow();render()};
-  $("vbtn").onclick=()=>{if(!$("filters").hidden){$("filters").hidden=true;$("fbtn").setAttribute("aria-expanded","false")}const h=$("vpanel").hidden;$("vpanel").hidden=!h;$("vbtn").setAttribute("aria-expanded",String(h));render()};
+  $("vbtn").onclick=()=>{if(!$("filters").hidden){$("filters").hidden=true;$("fbtn").setAttribute("aria-expanded","false")}const h=$("vpanel").hidden;$("vpanel").hidden=!h;$("vbtn").setAttribute("aria-expanded",String(h));render();if(h)panelZeigen($("vpanel"))};
   try{const a=JSON.parse(store.get("pk:show")||"null");
     /* alte Einstellung (nur eine Liste): neue Angaben wie die Merkhilfe sind zuerst an, ausser bei «Nur Namen». Neu wird mitgespeichert, welche Angaben es gab. */
     if(Array.isArray(a)){const b=a.filter(k=>SHOW_ID.includes(k));S.show=new Set(b.length?b.concat(["merk"]):b)}
@@ -1929,19 +1934,19 @@ function wkPaint(sec,p,o){
   sec.innerHTML=`<h3>Fotos aus dem Internet</h3>${rows}${wkNet()&&o?'<p class="wkneu"><button type="button" class="linkbtn" data-wkneu>Fotos neu prüfen lassen</button> <small>(wenn viele falsch einsortiert sind)</small></p>':""}<p class="wkhint">Freie Fotos aus Pl@ntNet, Wikimedia Commons, Wikipedia, iNaturalist und Openverse${o&&o.v?", von einer KI auf Blatt / Blüte / ganze Pflanze geprüft":""}. Antippen macht ein Foto gross – dort stehen Fotograf und Lizenz. Falsche Fotos kannst du dort oder unter «Bearbeiten» verschieben oder löschen.${nh?` <button type="button" class="linkbtn" data-wkback>Entfernte Fotos zurückholen (${nh})</button>`:""}${o&&o.w?` <a href="${safe(o.w)}" target="_blank" rel="noopener">Wikipedia-Artikel</a>`:""}</p>`;
   sec.querySelectorAll("[data-wbi]").forEach(b=>b.onclick=()=>wkShow(all,+b.dataset.wbi,p));
   sec.querySelectorAll("[data-wkmore]").forEach(b=>b.onclick=()=>{sec._pg[b.dataset.wkmore]=(sec._pg[b.dataset.wkmore]||0)+1;wkPaint(sec,p,o)});
-  const back=sec.querySelector("[data-wkback]");if(back)back.onclick=()=>{if(WKO[p.id])wkoChange(p.id,"entfernte Fotos zurückgeholt",()=>{WKO[p.id].h=[]});toast("Entfernte Fotos sind wieder da",1);wkRepaint(p)};
+  const back=sec.querySelector("[data-wkback]");if(back)back.onclick=()=>{const da=!!WKO[p.id];if(da)wkoChange(p.id,"entfernte Fotos zurückgeholt",()=>{WKO[p.id].h=[]});toast("Entfernte Fotos sind wieder da",da);wkRepaint(p)};
   /* Fotos neu prüfen: gemerkte Urteile vergessen, dann prüfen die KIs (zwei müssen einig sein) diese Fotos neu */
   const nb=sec.querySelector("[data-wkneu]");if(nb)nb.onclick=async()=>{nb.disabled=true;nb.textContent="Wird neu geprüft …";
     const us=[];for(const [kk] of WK_KINDS)for(const x of ((o&&o[kk])||[]))us.push(x.u);
     const r=await fetch("/api/fotos-neu",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({la:p.la,u:us.slice(0,60)})}).catch(()=>null);
     if(!r||!r.ok){toast(r&&r.status===429?(r.headers.get("retry-after")==="60"?"Zu viele Anfragen in kurzer Zeit. Bitte eine Minute warten.":"Heute schon 10 Mal neu geprüft – morgen wieder"):"Neu prüfen ging nicht (keine Verbindung?)");nb.disabled=false;nb.textContent="Fotos neu prüfen lassen";return}
-    delete WK[p.id+"|"+p.la];wkSave();toast("Die KIs prüfen die Fotos neu",1);
+    delete WK[p.id+"|"+p.la];wkSave();toast("Die KIs prüfen die Fotos neu");
     try{await wkGet(p)}catch(e){}wkRepaint(p)};
   /* eigene Fotos: laden (einmal pro Pflanze), hinzufügen, löschen */
   if(wkNet()&&window.indexedDB&&!EF.c[p.id]&&!sec._efl){sec._efl=1;efAlle(p.id).then(()=>wkPaint(sec,p,o)).catch(()=>{EF.c[p.id]=[]})}
   sec.querySelectorAll("[data-efadd]").forEach(b=>b.onclick=()=>{const inp=document.createElement("input");inp.type="file";inp.accept="image/*";
-    inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;try{await efAdd(p.id,b.dataset.efadd,f);await efAlle(p.id);toast("Eigenes Foto gespeichert (auf diesem Gerät)",1)}catch(e){toast("Foto konnte nicht gespeichert werden")}wkPaint(sec,p,o)};inp.click()});
-  sec.querySelectorAll("[data-efdel]").forEach(b=>b.onclick=async()=>{await efDel(+b.dataset.efdel,p.id);await efAlle(p.id);toast("Eigenes Foto gelöscht",1);wkPaint(sec,p,o)});
+    inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;try{await efAdd(p.id,b.dataset.efadd,f);await efAlle(p.id);toast("Eigenes Foto gespeichert (auf diesem Gerät)")}catch(e){toast("Foto konnte nicht gespeichert werden")}wkPaint(sec,p,o)};inp.click()});
+  sec.querySelectorAll("[data-efdel]").forEach(b=>b.onclick=async()=>{await efDel(+b.dataset.efdel,p.id);await efAlle(p.id);toast("Eigenes Foto gelöscht");wkPaint(sec,p,o)});
   sec.querySelectorAll(".wkimg img").forEach(im=>im.onerror=()=>{const f=im.closest("figure");if(f)f.style.display="none"});
 }
 const WK_BUSY=new Set(),WK_PROM=new Map();
@@ -1961,9 +1966,11 @@ async function wkServer(la,typ){
     /* noch nicht alles geprüft: nur 1 Tag merken, dann nochmals fragen */
     o.t=j.offen>0?Date.now()-(WK_DAYS-1)*864e5:Date.now();o.s2=1;o.srv=1;return o}
   catch(e){return null}finally{clearTimeout(to)}}
+/* Name für die Foto-Suche: ohne Sorte und ohne var./subsp. (gleich wie die Liste auf dem Server) */
+const wkLa=p=>p.la.replace(/\s*['‘’"].*$/,"").replace(/\s+(var\.|subsp\.|ssp\.|f\.)\s.*$/,"").trim();
 async function wkHol(la,typ){return (await wkServer(la,typ))||wkLookup(la,typ)}
 function wkGet(p){const key=p.id+"|"+p.la;if(wkFrisch(WK[key]))return Promise.resolve(WK[key]);
-  if(!WK_PROM.has(key))WK_PROM.set(key,wkHol((p.la.replace(/\s*['‘’"].*$/,"").replace(/\s+(var\.|subsp\.|ssp\.|f\.)\s.*$/,"").trim()),p.typ).then(o=>{WK[key]=o;wkSave();return o}).finally(()=>WK_PROM.delete(key)));
+  if(!WK_PROM.has(key))WK_PROM.set(key,wkHol(wkLa(p),p.typ).then(o=>{WK[key]=o;wkSave();return o}).finally(()=>WK_PROM.delete(key)));
   return WK_PROM.get(key)}
 async function wkFill(sec){
   sec.dataset.done="1";
@@ -2302,7 +2309,7 @@ function dClear(){try{localStorage.removeItem(DK)}catch(e){}}
 const kIn=()=>{try{return localStorage.getItem("pkk:in")||""}catch(e){return ""}};
 function kInSet(u){try{u?localStorage.setItem("pkk:in",u.email||"1"):localStorage.removeItem("pkk:in")}catch(e){}}
 var authDa=false,kWarte=false,kAbmelden=false;
-function syncSoon(){syncDirty=true;clearTimeout(syncTimer);syncTimer=setTimeout(syncUp,1500);kontoInfo()}
+function syncSoon(){syncDirty=true;clearTimeout(syncTimer);syncTimer=setTimeout(syncUp,1500);kontoInfo();fgBald()}
 const lokalDaten=()=>{const d={};syncKeys().forEach(k=>{const v=localStorage.getItem(k);if(v!=null)d[k]=v});return d};
 /* Mitten im Lernen, im Lerntest, beim Auswählen von Pflanzen oder in einem Steckbrief: dann die Seite nicht neu laden.
    «Meine Listen», die Einstellungen davor und der Fortschritt zählen nicht: dort wird nach dem Neuladen dieselbe Ansicht wieder geöffnet. */
@@ -2391,7 +2398,39 @@ async function kontoVersionen(){
   if(!fbUser||!FB)return [];
   try{const s=await FB.getDoc(vIndex());return s.exists()&&Array.isArray((s.data()||{}).liste)?s.data().liste.filter(x=>x&&+x.t):[]}catch(e){return []}
 }
+/* ---- Angemeldet bleiben. Der Browser kann den Anmelde-Speicher leeren (Platz knapp, Safari nach 7 Tagen ohne Besuch,
+   Seite aus einer anderen App geöffnet). Dann: 1) mit dem im Browser gespeicherten Passwort still wieder anmelden (Chrome),
+   2) sonst oben deutlich zeigen «nicht angemeldet» mit Anmelden-Knopf, damit Änderungen nicht nur auf diesem Gerät bleiben. ---- */
+const kBekannt=()=>{try{return !!(kMails().length||localStorage.getItem("pk:uid")||kIn())}catch(e){return false}};
+const kInApp=()=>/FBAN|FBAV|Instagram|Line\/|; wv\)|TikTok|Snapchat|GSA\//.test(navigator.userAgent||"");
+let kBandZu=false,kAutoVersucht=false,kAutoFertig=false;
+function kMerkPw(mail,pw){
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch(e){}
+  try{if(window.PasswordCredential&&navigator.credentials&&mail&&pw)navigator.credentials.store(new PasswordCredential({id:mail,password:pw,name:mail})).catch(()=>{})}catch(e){}
+}
+async function kAutoAnmelden(){
+  if(kAutoVersucht||fbUser||!fbReady||window.PK_ANSICHT||!kBekannt()){kAutoFertig=true;kontoInfo();return false}kAutoVersucht=true;
+  try{
+    if(!window.PasswordCredential||!navigator.credentials)return false;
+    const c=await navigator.credentials.get({password:true,mediation:"silent"});
+    if(!c||!c.id||!c.password||fbUser)return false;
+    await FB.signInWithEmailAndPassword(FB.auth,c.id,c.password);kRemember(c.id);toast("Du bist wieder angemeldet.");return true;
+  }catch(e){return false}
+  finally{kAutoFertig=true;kontoInfo()}
+}
+function kBand(){
+  let b=$("anmeldBand");
+  const zeigen=authDa&&!fbUser&&!window.PK_ANSICHT&&!kBandZu&&(kBekannt()||kInApp())&&(kAutoFertig||!fbReady||!window.PasswordCredential);   /* erst nach dem Versuch, still anzumelden */
+  if(!zeigen){if(b)b.hidden=true;return}
+  if(!b){b=document.createElement("div");b.id="anmeldBand";b.setAttribute("role","region");b.setAttribute("aria-label","Nicht angemeldet");
+    b.addEventListener("click",e=>{const x=e.target.closest("[data-ab]");if(!x)return;if(x.dataset.ab==="zu"){kBandZu=true;b.hidden=true;return}kontoOpen()});
+    const y=scrollY;document.body.prepend(b);if(y<5)requestAnimationFrame(()=>scrollTo(0,0))}   /* der Browser würde sonst um die Höhe des Bandes weiterscrollen */
+  b.innerHTML=`<span><b>Du bist nicht angemeldet.</b> ${kInApp()?"Du hast die Seite in einer anderen App geöffnet. Öffne sie im Browser (Chrome), dort bist du angemeldet. Sonst bleibt":"Was du jetzt änderst, bleibt"} nur auf diesem Gerät, bis du dich anmeldest.</span><span class="ab-k"><button type="button" data-ab="an">Anmelden</button><button type="button" data-ab="zu" aria-label="Hinweis für jetzt ausblenden">Später</button></span>`;
+  b.hidden=false;
+}
+{const st=document.createElement("style");st.textContent="#anmeldBand{position:relative;z-index:59;overflow-anchor:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;padding:10px 16px;background:#7a4b00;color:#fff;font-size:.95rem;line-height:1.4}#anmeldBand[hidden]{display:none}#anmeldBand .ab-k{display:flex;gap:8px}#anmeldBand button{background:transparent;color:inherit;border:1.5px solid currentColor;border-radius:999px;padding:6px 14px;font:inherit;cursor:pointer;min-height:40px}#anmeldBand button[data-ab=an]{background:#fff;color:#5a3700;font-weight:700}#anmeldBand button:focus-visible{outline:3px solid #fff;outline-offset:2px}";document.head.appendChild(st)}
 function kontoInfo(msg){
+  kBand();
   const b=$("kontoBtn"),i=$("kontoInfo");if(!b)return;
   const warte=!fbUser&&!authDa&&!!kIn();b.textContent=fbUser?"Konto ✓":warte?"Konto …":"Konto";b.classList.toggle("in",!!fbUser);
   b.setAttribute("aria-label",fbUser?"Konto: "+fbUser.email:"Anmelden oder Konto erstellen");
@@ -2424,6 +2463,7 @@ function kontoOpen(){
 <div class="qrow"><button type="button" class="btn" data-k="switch">Konto wechseln</button><button type="button" class="btn danger" data-k="out">Abmelden</button></div>
 ${others.length?`<p class="qhint">Wechseln zu: ${others.map(m=>`<button type="button" class="linkbtn" data-k="switch" data-mail="${esc(m)}">${esc(m)}</button>`).join(" · ")}</p>`:""}
 <p class="qhint">Beim Wechseln oder Abmelden wird zuerst alles im Konto gespeichert, dann wird dieses Gerät geleert. Deine Daten bleiben sicher im Konto.</p>
+${FG_AN?`<h3 id="kFgT">Freigabe-Code</h3><div id="kFg">${fgHtml()}</div>`:""}
 <p class="qhint"><button type="button" class="linkbtn" data-k="staende" aria-expanded="false" aria-controls="kStaende">Ältere Stände ansehen und wiederherstellen …</button></p><div id="kStaende" hidden></div>
 <p class="qhint"><button type="button" class="linkbtn" data-k="pwmail">Passwort ändern …</button> · <button type="button" class="linkbtn" data-k="del">Konto löschen …</button></p>
 <div id="kDel"${kDelLink?"":" hidden"}><h3>Konto endgültig löschen</h3>
@@ -2440,19 +2480,21 @@ ${others.length?`<p class="qhint">Zuletzt hier benutzt: ${others.map(m=>`<button
 <div class="fld"><label for="kPw">Passwort (mindestens 6 Zeichen)</label><input type="password" id="kPw" autocomplete="current-password" required></div>
 <p class="qmsg" id="kMsg" role="alert"></p>
 <div class="qrow"><button type="submit" class="btn primary" data-k="in">Anmelden</button><button type="button" class="btn" data-k="new">Neues Konto erstellen</button></div>
-<p class="qhint"><button type="button" class="linkbtn" data-k="reset">Passwort vergessen?</button></p></form><p class="qhint"><button type="button" class="linkbtn" data-k="staende" aria-expanded="false" aria-controls="kStaende">Ältere Stände ansehen und wiederherstellen …</button></p><div id="kStaende" hidden></div>`;
-  d.hidden=false;qzInert(true);
-  const mi=$("kMail");if(mi&&pre){mi.value=pre;const pw=$("kPw");if(pw){pw.focus();$("konto").scrollTop=0;return}}
+<p class="qhint"><button type="button" class="linkbtn" data-k="reset">Passwort vergessen?</button></p></form>${FG_AN?fgEingabeHtml():""}<p class="qhint"><button type="button" class="linkbtn" data-k="staende" aria-expanded="false" aria-controls="kStaende">Ältere Stände ansehen und wiederherstellen …</button></p><div id="kStaende" hidden></div>`;
+  d.hidden=false;qzInert(true);if(fbUser&&FG_AN)fgInfo();
+  const mi=$("kMail");if(mi&&!pre&&!fbUser&&others[0])pre=others[0];   /* zuletzt hier benutzte E-Mail schon eintragen */
+  if(mi&&pre){mi.value=pre;const pw=$("kPw");if(pw){pw.focus();$("konto").scrollTop=0;return}}
   const f=c.querySelector("input,button");if(f)f.focus();$("konto").scrollTop=0;
 }
 /* Lerndokus sind privat: nach der Anmeldung den Zugang holen (Cookie), danach die Liste neu laden */
-function pwZugangHolen(u){if(!u||!u.getIdToken)return;u.getIdToken().then(t=>fetch("/api/pw-zugang",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token:t})})).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.ok&&typeof PWLp!=="undefined"){PWL=null;PWLp=null}}).catch(()=>{})}
+function pwZugangHolen(u){if(!u||!u.getIdToken)return;u.getIdToken().then(t=>fetch("/api/pw-zugang",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token:t})})).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.ok&&typeof PWLp!=="undefined"){PWL=null;PWLp=null;/* Übersicht offen und noch leer geladen: neu zeichnen */const d=document.getElementById("pwBox");if(d&&d.open&&typeof PWC!=="undefined"&&PWC===null&&typeof pwOpen==="function")pwOpen()}}).catch(()=>{})}
 function pwZugangWeg(){fetch("/api/pw-zugang",{method:"DELETE"}).catch(()=>{});if(typeof PWLp!=="undefined"){PWL=null;PWLp=null}}
 function kontoClose(){$("konto").hidden=true;qzInert(false);try{$("kontoBtn").focus()}catch(e){}}
 async function kontoClick(e){
   const b=e.target.closest("[data-k]");if(!b)return;
   const a=b.dataset.k,m=$("kMsg"),say=t=>{if(m)m.textContent=t};
   if(a==="close")return kontoClose();
+  if(a.startsWith("fg"))return a==="fgans"?fgAnsehen(b):fgKlick(a,b);
   if(a==="pick"){const mi=$("kMail");if(mi){mi.value=b.dataset.mail||"";const pw=$("kPw");if(pw)pw.focus()}return}
   if(a==="del"){const k=$("kDel");if(k){k.hidden=false;const g=k.querySelector("[data-k=delmail],[data-k=delgo]");if(g)g.focus()}return}
   if(a==="delno"){kDelLink="";const k=$("kDel");if(k)k.hidden=true;return}
@@ -2472,8 +2514,8 @@ async function kontoClick(e){
   if(!FB){say("Die Anmeldung ist gerade nicht erreichbar. Bist du online?");return}
   const mail=($("kMail")||{}).value||"",pw=($("kPw")||{}).value||"";
   try{
-    if(a==="in"){say("Wird angemeldet …");await FB.signInWithEmailAndPassword(FB.auth,mail.trim(),pw);kRemember(mail);kontoClose();toast("Angemeldet.")}
-    else if(a==="new"){say("Konto wird erstellt …");await FB.createUserWithEmailAndPassword(FB.auth,mail.trim(),pw);kRemember(mail);kontoClose();toast("Konto erstellt. Alles wird jetzt online gespeichert.")}
+    if(a==="in"){say("Wird angemeldet …");await FB.signInWithEmailAndPassword(FB.auth,mail.trim(),pw);kRemember(mail);kMerkPw(mail.trim(),pw);kontoClose();toast("Angemeldet.")}
+    else if(a==="new"){say("Konto wird erstellt …");await FB.createUserWithEmailAndPassword(FB.auth,mail.trim(),pw);kRemember(mail);kMerkPw(mail.trim(),pw);kontoClose();toast("Konto erstellt. Alles wird jetzt online gespeichert.")}
     else if(a==="switch"){
       say("Wird gespeichert und gewechselt …");
       if(syncDirty){clearTimeout(syncTimer);await syncUp()}
@@ -2540,6 +2582,112 @@ async function staendeZeigen(){
 }
 {const st=document.createElement("style");st.textContent=".kst{list-style:none;margin:6px 0 10px;padding:0;display:grid;gap:6px}.kst li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:12px}.kst .btn{flex:none;min-height:44px}";document.head.appendChild(st)}
 function armBk2(b){if(b.dataset.arm==="1")return true;b.dataset.arm="1";b.textContent="Wirklich abmelden?";setTimeout(()=>{b.dataset.arm="";b.textContent="Abmelden"},5000);return false}
+/* ---- Freigabe-Code (nur Josuas Seite): Josua macht einen 6-stelligen Code, 3 Tage gültig. Wer ihn eingibt, sieht seinen Stand, nur lesen.
+   Solange ein Code gilt, schickt diese Seite nach Änderungen den Stand, eigene Fotos und eigene Lerndokus an den Server (/api/freigabe…).
+   Besucher: siehe ganz oben im Kopf (Besucher-Ansicht, alles nur im Arbeitsspeicher). ---- */
+const FG_AN=KONTO_DOK==="josua";   /* den Freigabe-Code gibt es nur auf Josuas Seite (dort hat der Server die Freigabe) */
+const FG_KEY="pkc:freigabe",FG_DOK="pkc:fgdok";
+let FG={info:null,laeuft:false,nochmal:false,timer:0,fehler:""};
+const fgLokal=()=>{try{const o=JSON.parse(localStorage.getItem(FG_KEY)||"null");return o&&o.bis>Date.now()?o:null}catch(e){return null}};
+const fgLokalSetz=o=>{try{o?localStorage.setItem(FG_KEY,JSON.stringify(o)):(localStorage.removeItem(FG_KEY),localStorage.removeItem(FG_DOK))}catch(e){}};
+async function fgRuf(pfad,body){
+  if(!fbUser||!fbUser.getIdToken)throw new Error("anmelden");
+  const token=await fbUser.getIdToken();
+  const r=await fetch("/api/freigabe"+pfad,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...body,token})});
+  if(r.status===403)throw new Error("konto");
+  if(!r.ok)throw new Error("netz");
+  return r.json();
+}
+const fgZeit=t=>new Date(t).toLocaleString("de-CH",{weekday:"short",day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"});
+function fgStandDaten(){const o={};for(const k of syncKeys()){const v=localStorage.getItem(k);if(v!=null)o[k]=v}return o}
+/* alle Foto-ids (eigene Fotos im Konto) aus der Pflanzenliste */
+function fgFotoIds(){const s=new Set();try{for(const p of ALL)for(const im of (p.imgs||[]))if(im&&/^[0-9a-f]{32}$/.test(String(im.id||"")))s.add(String(im.id))}catch(e){}return [...s]}
+async function fgFotoHol(id){
+  if(IMGS.has(id)&&String(IMGS.get(id)).startsWith("data:"))return IMGS.get(id);
+  try{const s=await FB.getDoc(FB.doc(FB.db,"nutzer",fbUser.uid,"fotos",id));if(s.exists()&&typeof s.data().d==="string")return s.data().d}catch(e){}
+  return null;
+}
+/* Stand senden (gebündelt; läuft immer nur einmal gleichzeitig) */
+function fgBald(ms){if(!FG_AN||!fgLokal()||!fbUser||window.PK_ANSICHT)return;clearTimeout(FG.timer);FG.timer=setTimeout(()=>fgSenden().catch(()=>{}),ms==null?4000:ms)}
+async function fgSenden(){
+  if(!fgLokal()||!fbUser||window.PK_ANSICHT)return false;
+  if(FG.laeuft){FG.nochmal=true;return false}
+  FG.laeuft=true;FG.fehler="";
+  try{
+    const t=Date.now(),r=await fgRuf("/stand",{data:fgStandDaten(),t});
+    if(!r.ok){fgLokalSetz(null);FG.info=null;fgZeigen();return false}   /* Code gibt es nicht mehr (abgelaufen oder auf einem anderen Gerät gelöscht) */
+    FG.info={...(FG.info||fgLokal()),t};fgZeigen();
+    /* Fotos und eigene Lerndokus: nur was noch fehlt oder neuer ist */
+    const da=await fgRuf("/fotos",{});const hat=new Set(da.ids||[]);
+    for(const id of fgFotoIds()){if(hat.has(id))continue;const d=await fgFotoHol(id);if(d&&d.length<800000)await fgRuf("/foto",{id,d}).catch(()=>{})}
+    let gesendet={};try{gesendet=JSON.parse(localStorage.getItem(FG_DOK)||"{}")||{}}catch(e){}
+    const dokHat=new Set(da.dokus||[]);
+    for(const doc of (await pwDocs()).filter(x=>x.own&&x.t)){
+      if(dokHat.has(doc.id)&&gesendet[doc.id]===doc.t)continue;
+      const inh=await pwInhalt(doc).catch(()=>null);if(!inh||!inh.html)continue;
+      const r2=await fgRuf("/doku",{id:doc.id,html:JSON.stringify({html:inh.html,text:inh.text||"",t:doc.t})}).catch(()=>null);
+      if(r2&&r2.ok){gesendet[doc.id]=doc.t;try{localStorage.setItem(FG_DOK,JSON.stringify(gesendet))}catch(e){}}
+    }
+    return true;
+  }catch(e){FG.fehler=e.message==="konto"?"konto":"netz";fgZeigen();return false}
+  finally{FG.laeuft=false;if(FG.nochmal){FG.nochmal=false;fgBald(1500)}}
+}
+/* Teil im Konto-Fenster (angemeldet) */
+function fgHtml(){
+  const i=FG.info;
+  if(FG.fehler==="konto")return `<p class="qhint">Den Freigabe-Code gibt es nur für das Konto, dem diese Seite gehört.</p>`;
+  if(!i)return `<p class="qhint">Mit einem Code können andere (zum Beispiel im ÜK) alles anschauen, was du hier hast: Pflanzen, Listen, Lernstand, Fortschritt und Pflanzenwerk. Ändern können sie nichts. Der Code gilt 3 Tage.</p>
+<div class="qrow"><button type="button" class="btn primary" data-k="fgneu">Code erstellen</button></div>`;
+  const c=String(i.code||"").replace(/\D/g,"").slice(0,6),z=c.slice(0,3)+" "+c.slice(3);
+  return `<p class="fg-code" aria-label="Code ${c.split("").join(" ")}">${z}</p>
+<p class="qhint">Gültig bis ${esc(fgZeit(i.bis))}. Wer ihn auf dieser Seite unter «Konto» → «Mit Code ansehen» eingibt, sieht alles, kann aber nichts ändern.</p>
+<p class="qhint" role="status">${FG.laeuft?"Stand wird gesendet …":i.t?"Dein Stand von "+esc(fgZeit(i.t))+" ist freigegeben.":"Stand wird gleich gesendet …"}${FG.fehler==="netz"?" Senden ging gerade nicht (keine Verbindung?), es wird später nochmals versucht.":""}</p>
+<div class="qrow"><button type="button" class="btn" data-k="fgsenden">Stand jetzt senden</button><button type="button" class="btn" data-k="fgneu">Neuer Code</button><button type="button" class="btn danger" data-k="fgweg">Code löschen</button></div>`;
+}
+function fgZeigen(){const b=$("kFg");if(b)b.innerHTML=fgHtml()}
+async function fgInfo(){
+  if(!FG_AN||!fbUser||window.PK_ANSICHT)return;
+  try{const r=await fgRuf("",{});FG.fehler="";FG.info=r.info||null;fgLokalSetz(FG.info?{bis:FG.info.bis}:null)}
+  catch(e){FG.fehler=e.message==="konto"?"konto":"";if(!FG.fehler)FG.info=fgLokal()?{...fgLokal(),...(FG.info||{})}:null}
+  fgZeigen();
+  if(FG.info&&FG.info.code)fgBald(4000);   /* erst nach dem Abgleich senden, damit nie ein älterer Stand einen neueren ersetzt */
+}
+async function fgKlick(a,b){
+  const m=$("kMsg"),say=t=>{if(m)m.textContent=t};
+  try{
+    if(a==="fgneu"){
+      if(FG.info&&b.dataset.arm!=="1"){b.dataset.arm="1";b.textContent="Wirklich neuer Code? Der alte geht dann nicht mehr";setTimeout(()=>{b.dataset.arm="";b.textContent="Neuer Code"},5000);return}
+      b.disabled=true;const r=await fgRuf("",{was:"neu"});FG.info={code:r.code,bis:r.bis,t:0};fgLokalSetz({bis:r.bis});
+      try{localStorage.removeItem(FG_DOK)}catch(e){}
+      fgZeigen();await fgSenden();say("");return;
+    }
+    if(a==="fgweg"){
+      if(b.dataset.arm!=="1"){b.dataset.arm="1";b.textContent="Wirklich löschen?";setTimeout(()=>{b.dataset.arm="";b.textContent="Code löschen"},5000);return}
+      await fgRuf("",{was:"weg"});FG.info=null;fgLokalSetz(null);fgZeigen();toast("Code gelöscht. Niemand kann deinen Stand mehr ansehen.");return;
+    }
+    if(a==="fgsenden"){b.disabled=true;const ok=await fgSenden();b.disabled=false;if(ok)toast("Stand gesendet");return}
+  }catch(e){say(e.message==="konto"?"Den Freigabe-Code gibt es nur für das Konto, dem diese Seite gehört.":"Das ging gerade nicht. Bist du online?");b.disabled=false}
+}
+/* Besucher: Code eingeben (im Konto-Fenster, abgemeldet) */
+function fgEingabeHtml(){return `<h3 id="fgAnsT">Mit Code ansehen</h3>
+<p class="qhint">Hat dir jemand einen Code für diese Seite gegeben? Dann kannst du damit alles anschauen, ohne Konto.</p>
+<form id="fgForm" onsubmit="return false"><div class="fld"><label for="fgCode">6-stelliger Code</label><input id="fgCode" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]*" placeholder="123 456" aria-describedby="fgMsg"></div>
+<p class="qmsg" id="fgMsg" role="alert"></p><div class="qrow"><button type="submit" class="btn primary" data-k="fgans">Ansehen</button></div></form>`}
+async function fgAnsehen(b){
+  const i=$("fgCode"),m=$("fgMsg"),say=t=>{if(m)m.textContent=t};
+  const code=String(i&&i.value||"").replace(/\D/g,"");
+  if(code.length!==6){say("Der Code hat 6 Ziffern.");if(i)i.focus();return}
+  b.disabled=true;say("");
+  try{
+    const r=await fetch("/api/freigabe/ansehen",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({code})});
+    const j=await r.json().catch(()=>({}));
+    if(r.ok&&j.ok){try{sessionStorage.setItem("pk:ansehen","1")}catch(e){}location.reload();return}
+    if(r.status===429)say(j.gesperrt?"Zu viele falsche Versuche. Warte 15 Minuten und versuche es dann nochmals.":"Zu viele Anfragen. Bitte eine Minute warten.");
+    else say("Dieser Code stimmt nicht oder gilt nicht mehr."+(Number.isInteger(j.rest)&&j.rest<=3?" Noch "+j.rest+" Versuche.":""));
+  }catch(e){say("Das ging gerade nicht. Bist du online?")}
+  b.disabled=false;if(i){i.focus();i.select()}
+}
+{const st=document.createElement("style");st.textContent=".fg-code{font-size:2.2rem;font-weight:700;letter-spacing:.12em;font-variant-numeric:tabular-nums;margin:8px 0 4px;color:var(--accent)}#kFg{margin:4px 0 12px}";document.head.appendChild(st)}
 async function kontoStart(){
   setTimeout(()=>{if(!authDa){authDa=true;kontoInfo();if(kWarte){kWarte=false;kontoOpen()}}},12000);
   try{
@@ -2553,14 +2701,27 @@ async function kontoStart(){
     let first=true;
     U.onAuthStateChanged(FB.auth,u=>{const warIn=kIn();fbUser=u||null;authDa=true;kInSet(u);
       if(!u&&warIn&&!kAbmelden)setTimeout(()=>toast("Du bist nicht mehr angemeldet. Bitte melde dich nochmals an, deine Daten sind im Konto."),600);
-      if(kWarte){kWarte=false;setTimeout(kontoOpen,0)}kontoInfo();kDelPruefen(u);if(typeof fotoGate==="function")fotoGate();if(fbUser){syncDown(first);pwZugangHolen(fbUser)}first=false});
-    document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&fbUser)syncDown(false);if(document.visibilityState==="hidden"&&fbUser&&(syncDirty||dGet().length)){clearTimeout(syncTimer);syncUp()}});
+      if(kWarte){kWarte=false;setTimeout(kontoOpen,0)}kontoInfo();kDelPruefen(u);if(typeof fotoGate==="function")fotoGate();if(fbUser){syncDown(first);pwZugangHolen(fbUser);if(first||!FG.info)fgInfo();try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch(e){}}else if(first)kAutoAnmelden();first=false});
+    document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&fbUser){syncDown(false);if(FG_AN)fgInfo()}if(document.visibilityState==="hidden"&&fbUser&&(syncDirty||dGet().length)){clearTimeout(syncTimer);syncUp()}});
   }catch(e){fbReady=false;authDa=true;kontoInfo(navigator.onLine===false?"Offline: Anmelden geht wieder, sobald du Internet hast.":"")}
 }
 $("kontoBtn").onclick=kontoOpen;
 $("kontoCard").addEventListener("click",kontoClick);
 $("konto").addEventListener("keydown",e=>{if(e.key==="Escape")kontoClose()});
-kontoInfo();kontoStart();
+/* Besucher-Ansicht (Freigabe-Code): kein Konto, kein Abgleich */
+if(!window.PK_ANSICHT){kontoInfo();kontoStart()}
+/* Besucher-Ansicht: Band oben mit «Ansicht beenden»; Meldung, wenn der Code nicht mehr gilt */
+(function(){
+  let ende="";try{ende=sessionStorage.getItem("pk:ansehenEnde")||"";sessionStorage.removeItem("pk:ansehenEnde")}catch(e){}
+  if(ende)setTimeout(()=>toast(ende==="abgelaufen"?"Der Code gilt nicht mehr (abgelaufen oder gelöscht). Du siehst wieder die normale Seite.":ende==="leer"?"Für diesen Code ist noch nichts freigegeben. Versuch es in einer Minute nochmals.":"Die freigegebene Ansicht konnte nicht geladen werden. Bist du online?"),500);
+  const A=window.PK_ANSICHT;if(!A)return;
+  const b=document.createElement("div");b.id="ansBand";b.setAttribute("role","region");b.setAttribute("aria-label","Freigabe-Ansicht");
+  b.innerHTML=`<span>Du schaust diese Seite mit einem <b>Freigabe-Code</b> an. Nur anschauen: hier wird nichts gespeichert.${A.t?" Stand vom "+esc(fgZeit(A.t))+".":""}</span><button type="button" id="ansEnde">Ansicht beenden</button>`;
+  const y=scrollY;document.body.prepend(b);if(y<5)requestAnimationFrame(()=>scrollTo(0,0));
+  $("ansEnde").addEventListener("click",async()=>{try{sessionStorage.removeItem("pk:ansehen")}catch(e){}try{await fetch("/api/freigabe/ansehen",{method:"DELETE"})}catch(e){}location.reload()});
+  /* läuft der Code ab, während die Seite offen ist: zurück zur normalen Seite */
+  if(A.bis)setTimeout(()=>{try{sessionStorage.removeItem("pk:ansehen");sessionStorage.setItem("pk:ansehenEnde","abgelaufen")}catch(e){}location.reload()},Math.max(1000,Math.min(A.bis-Date.now(),2147483647)));
+})();
 try{if(sessionStorage.getItem("pkk:gone")){sessionStorage.removeItem("pkk:gone");setTimeout(()=>toast("Dein Konto ist gelöscht."),400)}}catch(e){}
 /* nach dem Neuladen wegen eines Abgleichs dieselbe Ansicht wieder öffnen */
 try{const a=sessionStorage.getItem("pkk:ansicht");if(a){sessionStorage.removeItem("pkk:ansicht");setTimeout(()=>{try{if(a==="lz:lists")lzOpenLists();else if(a==="lz:fort"){const b=$("fortBtn");if(b)b.click()}else if(a.startsWith("lz:")){const b=$("lernBtn");if(b)b.click()}else if(a.startsWith("qz:")){const b=$("quizBtn");if(b)b.click()}}catch(e){}},300)}}catch(e){}
@@ -2632,7 +2793,14 @@ const PW_FARBEN=[["std","Normal",""],["rot","Rot","#c62828"],["orange","Orange",
 const PW_GR={s:["2",18],l:["5",28],xl:["6",34]};
 const PW_KEY="pk:pw",PW_MAX=20*1024*1024,PW_TEIL=700000,PW_HTML_MAX=10e6;
 let PWL=null,PWLp=null,PWC=null,PWodT=0;
-function pwLoad(){try{const o=JSON.parse(store.get(PW_KEY)||"{}")||{};const ob=x=>x&&typeof x==="object"&&!Array.isArray(x)?x:{};return {p:ob(o.p),d:ob(o.d)}}catch(e){return {p:{},d:{}}}}
+function pwLoad(){try{const o=JSON.parse(store.get(PW_KEY)||"{}")||{};const ob=x=>x&&typeof x==="object"&&!Array.isArray(x)?x:{};return {p:ob(o.p),d:ob(o.d),v:ob(o.v)}}catch(e){return {p:{},d:{},v:{}}}}
+/* Einmalige Ergänzungen: Pflanzen, die Josua einer Lerndoku zuordnen wollte (z. B. aus einer Lieferung). Jede wird pro Konto nur einmal
+   eingetragen (Marke in pk:pw.v, geht mit dem Konto mit); wer danach eine Pflanze wieder entfernt, bekommt sie nicht zurück. */
+const PW_VORGABE=[{k:"wyss-2026-12",doc:"vegetative-vermehrung",ids:["fuchsia-hybriden","fuchsia-fulgens","scaevola-aemula","glechoma-hederacea","asteriscus-maritimus","lysimachia-nummularia","thunbergia-alata","lantana-camara","osteospermum-ecklonis","gaura-lindheimeri"]}];
+function pwVorgabe(){try{if(typeof KONTO_DOK==="undefined"||KONTO_DOK!=="josua"||window.PK_ANSICHT)return;/* nur Josuas Seite */const o=pwLoad();let neu=false;
+  for(const g of PW_VORGABE){if(o.v[g.k])continue;const da=new Set(Array.isArray(o.p[g.doc])?o.p[g.doc]:[]);
+    g.ids.filter(id=>ALL.some(p=>p.id===id&&!p.deleted)).forEach(id=>da.add(id));o.p[g.doc]=[...da];o.v[g.k]=1;neu=true}
+  if(neu)pwSave(o)}catch(e){}}
 function pwSave(o){store.set(PW_KEY,JSON.stringify(o))}
 const pwAnz=n=>n+(n===1?" Pflanze":" Pflanzen");
 const pwPflanzen=(o,id)=>(Array.isArray(o.p[id])?o.p[id]:[]).map(x=>ALL.find(p=>p.id===x)).filter(p=>p&&!p.deleted);
@@ -2640,7 +2808,8 @@ const pwPflanzen=(o,id)=>(Array.isArray(o.p[id])?o.p[id]:[]).map(x=>ALL.find(p=>
 function pwListe(){
   if(PWL)return Promise.resolve(PWL);
   if(!window.PW_LISTE){PWL=[];return Promise.resolve(PWL)}
-  if(!PWLp)PWLp=fetch(window.PW_LISTE).then(r=>r.ok?r.json():[]).then(a=>{PWL=Array.isArray(a)?a.filter(x=>x&&/^[a-z0-9-]+$/.test(x.slug||"")).map(x=>({id:x.slug,name:String(x.name||x.slug),herkunft:String(x.herkunft||"Lerndoku"),bild:x.titelbild||"",kapitel:x.kapitel||[],text:String(x.text||""),pdf:x.pdf||"",docx:x.docx||"",built:true})):[];return PWL}).catch(()=>{PWLp=null;return []});
+  /* ohne Zugang (noch nicht angemeldet, Cookie kommt gleich) nicht leer merken: beim nächsten Öffnen nochmals versuchen */
+  if(!PWLp)PWLp=fetch(window.PW_LISTE).then(r=>r.ok?r.json():null).then(a=>{if(a===null){PWLp=null;return []}PWL=Array.isArray(a)?a.filter(x=>x&&/^[a-z0-9-]+$/.test(x.slug||"")).map(x=>({id:x.slug,name:String(x.name||x.slug),herkunft:String(x.herkunft||"Lerndoku"),bild:x.titelbild||"",kapitel:x.kapitel||[],text:String(x.text||""),pdf:x.pdf||"",docx:x.docx||"",built:true})):[];return PWL}).catch(()=>{PWLp=null;return []});
   return PWLp;
 }
 /* alle Lerndokus: die der Seite (mit eigenen Angaben) und die eigenen */
@@ -2844,7 +3013,10 @@ async function pwAblegen(id,name,res){
 }
 /* Inhalt einer Lerndoku holen: hochgeladene Version (Gerät, sonst Konto) oder die Version der Seite */
 async function pwInhalt(doc){
-  if(doc.t){
+  if(window.PK_ANSICHT&&doc.t){   /* Besucher-Ansicht: eigene Lerndokus kommen vom Server */
+    try{const r=await fetch("/api/freigabe/doku?id="+encodeURIComponent(doc.id));if(r.ok){const o=JSON.parse(await r.text());if(o&&o.html)return {html:String(o.html),text:String(o.text||""),eigen:true,t:+o.t||doc.t}}}catch(e){}
+    if(!doc.built)return {fehlt:true};
+  }else if(doc.t){
     let o=await pwIdbGet(doc.id);
     if((!o||(+o.t||0)<doc.t)&&pwFs()){try{const f=await pwFsGet(doc.id);if(f){o=f;pwIdbPut(f).catch(()=>{})}}catch(e){}}
     if(o&&o.html)return {html:o.html,text:String(o.text||""),eigen:true,t:+o.t||doc.t};
@@ -3028,7 +3200,7 @@ ${Array.from({length:67},(_,i)=>`.pw-pt-${i+6}{font-size:${i+6}pt}`).join("")}
 .tools{margin:4px 0 18px!important;gap:6px}
 .tools .btn{opacity:.92}
 @media (min-width:700px){.hero .row{position:static}.hero #kontoBtn.konto{position:absolute;top:18px;right:0}.hero h1{padding-right:120px}#listBtn{margin-left:14px}.hero .row{align-items:center}}
-@media (max-width:699px){.hero .row{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}.hero .row #lernBtn{grid-column:1/-1}.hero .row .btn:not(#kontoBtn){width:100%;justify-content:center}}
+@media (max-width:699px){.hero .row{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}html[data-konto="menue"] .hero .row #lernBtn{grid-column:1/-1}#tools{gap:6px}#tools>.btn.small,#tools>.menu>summary.btn{padding-inline:8px}.hero .row .btn:not(#kontoBtn){width:100%;justify-content:center}}
 #pwPrint{display:none}
 @media print{body.pw-druck>*:not(#pwPrint){display:none!important}body.pw-druck #pwPrint{display:block;color:#000}
 #pwPrint h1{font:600 20pt/1.2 Georgia,serif;margin:0 0 4pt}#pwPrint h2{font:600 15pt/1.2 Georgia,serif;margin:16pt 0 4pt;break-after:avoid}
@@ -3067,7 +3239,7 @@ function pwBox(){let d=$("pwBox");if(d)return d;
   /* Escape oder Klick daneben: nicht schliessen, solange Änderungen nicht gespeichert sind */
   d.addEventListener("cancel",e=>{if(pwSteckZu()){e.preventDefault();return}if(PWC&&PWC.edit){e.preventDefault();if(PWC.dirty)pwMsg("Du hast noch nicht gespeichert. Tippe auf «Speichern» oder «Abbrechen».",true);else{pwEdit(false)}}});
   document.body.appendChild(d);return d}
-async function pwOpen(id){
+async function pwOpen(id){pwVorgabe();
   const d=pwBox();if(!d.open)d.showModal();
   if(id){await pwDoku(id);return}
   PWC=null;clearTimeout(PWodT);
@@ -3805,11 +3977,11 @@ function aUi(){
   p.addEventListener("keydown",e=>{if(e.key==="Escape"){e.stopPropagation();zu();return}
     const t=e.target.closest("[role=tab]");if(t&&(e.key==="ArrowRight"||e.key==="ArrowLeft")){e.preventDefault();const i=tabs.findIndex(x=>x[0]===t.dataset.tab),n=tabs[(i+(e.key==="ArrowRight"?1:tabs.length-1))%tabs.length][0];zeige(n,true)}});
   const knopf=()=>{const m=document.querySelector("#mMehr .menu-p");
-    if(!document.getElementById("awBtn")){const b=document.createElement("button");b.type="button";b.className="btn";b.id="awBtn";b.textContent="Aussehen anpassen";b.addEventListener("click",()=>window.awOeffnen());
+    if(!document.getElementById("awBtn")){const b=document.createElement("button");b.type="button";b.className="btn small";b.id="awBtn";b.textContent="Aussehen anpassen";b.addEventListener("click",()=>window.awOeffnen());
       if(m){const fw=m.querySelector(".farbwahl");fw?fw.before(b):m.appendChild(b)}else{const h=document.querySelector("header.hero");if(h)h.after(b)}}
     const aw=document.getElementById("awBtn");
     if(m&&aw&&aw.parentElement!==m){const fw=m.querySelector(".farbwahl");fw?fw.before(aw):m.appendChild(aw)}
-    if(m&&!document.getElementById("rgBtn")){const r=document.createElement("button");r.type="button";r.className="btn";r.id="rgBtn";r.textContent="Rundgang starten";r.addEventListener("click",()=>{const d=document.getElementById("mMehr");if(d)d.open=false;window.rgStart&&window.rgStart()});aw.after(r)}};
+    if(m&&!document.getElementById("rgBtn")){const r=document.createElement("button");r.type="button";r.className="btn small";r.id="rgBtn";r.textContent="Rundgang starten";r.addEventListener("click",()=>{const d=document.getElementById("mMehr");if(d)d.open=false;window.rgStart&&window.rgStart()});aw.after(r)}};
   knopf();setTimeout(knopf,0);setTimeout(knopf,1600);
   zeige(aTab,false);aAnwenden();
 }
@@ -3855,6 +4027,7 @@ html[data-hg][data-theme="light"] :is(.hero h1,.hero .sub,#count,.letter){text-s
 .aussehen .aw-r{list-style:none;margin:8px 0 10px;padding:0;display:grid;gap:6px;max-width:380px}.aussehen .aw-r li{display:flex;align-items:center;gap:8px;padding:5px 5px 5px 8px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
 .aussehen .aw-nr{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--surface);border:1px solid var(--line);font-size:.78rem;font-weight:600;color:var(--mute)}.aussehen .aw-rn{flex:1;font-weight:600}
 .aussehen .aw-p{display:grid;place-items:center;width:38px;height:38px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);cursor:pointer}.aussehen .aw-p[disabled]{opacity:.35;cursor:default}
+@media (max-width:520px){.aussehen .aw-tabs{display:grid;grid-template-columns:1fr 1fr;overflow:visible}.aussehen .aw-tabs button{white-space:nowrap;min-width:0}}
 @media (max-width:760px){.aussehen{padding-inline:14px}.aussehen .aw-tabs{width:100%}.aussehen .aw-tabs button{flex:1;padding-inline:8px}.aussehen .aw-ei{grid-template-columns:1fr;gap:16px}.aussehen .aw-vor{position:static;grid-template-columns:132px 1fr;align-items:center;padding:10px}.aussehen .aw-opt{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}}
 @media (prefers-reduced-motion:no-preference){.aussehen .aw-k,.aussehen .aw-o{transition:transform .1s ease-out,border-color .15s}.aussehen .aw-k:active,.aussehen .aw-o:active{transform:scale(.97)}}
 html[data-breite="breit"] main{max-width:1180px}html[data-breite="voll"] main{max-width:1480px}
@@ -3934,31 +4107,34 @@ const tippen=()=>{const q=$i("q");if(!q)return;if(qAlt==null)qAlt=q.value;clearT
   if(ruhig()){q.value=w;q.dispatchEvent(new Event("input",{bubbles:true}))}else{q.value="";tippT=setTimeout(los,350)}};
 const tippenWeg=()=>{clearTimeout(tippT);const q=$i("q");if(q&&qAlt!=null){q.value=qAlt;q.dispatchEvent(new Event("input",{bubbles:true}))}qAlt=null};
 const aufKnopf=(k,p)=>({el:()=>$i(k),an(s){const b=$i(k);if(b&&b.getAttribute("aria-expanded")==="false"){b.click();s._auf=true}},aus(s){const b=$i(k);if(s._auf&&b&&b.getAttribute("aria-expanded")==="true")b.click();s._auf=false},ziel:()=>{const x=$i(p);return x&&sichtbar(x)?x:$i(k)}});
+const fgSatz=()=>typeof FG_AN!=="undefined"&&FG_AN?" Mit dem «Freigabe-Code» kann jemand deinen Stand 3 Tage lang ansehen, zum Beispiel im ÜK.":"";
 const SCHRITTE=[
   {id:"start"},
   {kap:"Finden",ik:"suche",kurz:1,el:()=>$i("q"),t:"Suchen",x:"Tipp einen lateinischen oder deutschen Namen ein. Ein paar Buchstaben reichen schon, die Liste filtert sofort.",tipp:"Schau zu: Ich tippe gerade «Acer».",an:tippen,aus:tippenWeg},
-  {kap:"Finden",ik:"filter",...aufKnopf("fbtn","filters"),t:"Filter",x:"Zeig nur bestimmte Pflanzen: nach Pflanzenart, Verwendung, Wechselflor, Standort, Blütezeit oder Farbe. Mehrere Filter lassen sich kombinieren.",tipp:"«Filter zurücksetzen» zeigt wieder alle."},
+  {kap:"Finden",ik:"filter",...aufKnopf("fbtn","filters"),t:"Filter",x:"Zeig nur bestimmte Pflanzen: nach Pflanzenart, Verwendung, Wechselflor, Standort, Blütezeit, Farbe oder Familie. Mehrere Filter lassen sich kombinieren.",tipp:"«Filter zurücksetzen» zeigt wieder alle."},
   {kap:"Finden",ik:"auge",...aufKnopf("vbtn","vpanel"),t:"Angaben",x:"Wähl, was die Steckbriefe zeigen. Zum Üben schaltest du zum Beispiel alles aus und lässt nur die Namen stehen.",tipp:"So wird die Liste zu deinem Lernblatt."},
-  {kap:"Finden",ik:"bluete",el:()=>$i("nowBtn"),t:"Blüht jetzt",x:"Ein Tipp, und du siehst nur die Pflanzen, die in diesem Monat blühen. Praktisch für den Rundgang durch den Garten."},
-  {kap:"Finden",ik:"karte",kurz:1,el:()=>$q("#list .p.open")||$q("#list .p"),t:"Pflanzenkarte",x:"Tipp eine Karte an, dann öffnet sich der ganze Steckbrief mit Fotos, Familie, Wuchs und Pflege. Die Monatsleiste zeigt, wann die Pflanze blüht.",tipp:"Ich habe die erste Karte für dich geöffnet.",
+  {kap:"Finden",ik:"bluete",el:()=>$i("nowBtn"),t:"Blüht jetzt",x:"Ein Tipp, und du siehst nur die Pflanzen, die in diesem Monat blühen. Praktisch für den Rundgang durch den Betrieb."},
+  {kap:"Finden",ik:"karte",kurz:1,el:()=>$q("#list .p.open")||$q("#list .p"),t:"Pflanzenkarte",x:"Tipp eine Karte an, dann öffnet sich der ganze Steckbrief: alle Angaben, die Monatsleiste und geprüfte Fotos von Pflanze, Blatt und Blüte.",tipp:"Ist etwas falsch? Mit «Stimmt etwas nicht?» meldest du es.",
     an(s){const p=$q("#list .p");if(p&&!p.classList.contains("open")){const h=p.querySelector(".head");if(h){h.click();s._auf=p}}},
     aus(s){const p=s._auf;if(p&&p.isConnected&&p.classList.contains("open")){const h=p.querySelector(".head");if(h)h.click()}s._auf=null}},
-  {kap:"Lernen",ik:"lernen",kurz:1,el:()=>$i("lernBtn"),t:"Lernen",x:"Lernkarten mit Wiederholung: Was du noch nicht kannst, kommt öfter dran, was sitzt, seltener. So lernst du nur, was nötig ist."},
+  {kap:"Lernen",ik:"bluete",el:()=>$i("pdt"),t:"Pflanze des Tages",x:"Jeden Tag eine Pflanze zum Einprägen. Am Abend fragt dich die Seite nach ihrem lateinischen Namen.",tipp:"«Heute ausblenden» versteckt sie bis morgen."},
+  {kap:"Lernen",ik:"lernen",kurz:1,el:()=>$i("lernBtn"),t:"Lernen",x:"Üben mit Wiederholung: Was du noch nicht kannst, kommt öfter dran, was sitzt, seltener. Du schreibst die Antwort, tippst sie an oder lässt dir vorlesen.",tipp:"Mit «Foto → Namen» lernst du die Pflanzen auch zu erkennen."},
   {kap:"Lernen",ik:"test",kurz:1,el:()=>$i("quizBtn"),t:"Lerntest",x:"Ein Test wie an der Prüfung, mit Punkten und Note. Danach kannst du nur die Fehler nochmals üben."},
   {kap:"Lernen",ik:"test",el:()=>$i("fortBtn"),t:"Fortschritt",x:"Wie viele Pflanzen du sicher kannst, dein Verlauf über die Wochen, der Lernkalender und bis wann du in deinem Tempo alle kannst."},
-  {kap:"Lernen",ik:"liste",el:()=>$i("listBtn"),t:"Meine Listen",x:"Stell eigene Pflanzenlisten zusammen, zum Beispiel für die nächste Prüfung. Lernen und Lerntest gehen dann nur mit dieser Liste.",tipp:"Listen kannst du auch mit anderen teilen."},
-  {kap:"Lernen",ik:"familie",el:()=>$i("famBtn"),t:"Familien",x:"Alle Pflanzen nach Pflanzenfamilien geordnet. Gut, um Verwandtschaften zu verstehen."},
-  {kap:"Lernen",ik:"werk",el:()=>$i("pwBtn"),t:"Pflanzenwerk",x:"Hier schreibst du deine Lerndokus und druckst eine Übersicht aller Pflanzen."},
+  {kap:"Lernen",ik:"liste",el:()=>$i("listBtn"),t:"Meine Listen",x:"Stell eigene Pflanzenlisten zusammen, zum Beispiel für die nächste Prüfung. Lernen und Lerntest gehen dann nur mit dieser Liste.",tipp:"Listen und Pflanzen teilst du mit einem Code, zum Beispiel per WhatsApp."},
+  {kap:"Lernen",ik:"familie",el:()=>$i("famBtn"),t:"Familien",x:"Alle Pflanzen nach Familien geordnet, mit den typischen Merkmalen jeder Familie. Gut, um Verwandtschaften zu verstehen."},
+  {kap:"Lernen",ik:"werk",el:()=>$i("pwBtn"),t:"Pflanzenwerk",x:"Deine Lerndokus: lesen, selber schreiben oder als Word-Datei hochladen. Zu jeder Lerndoku trägst du die Pflanzen ein, mit denen du gearbeitet hast.",tipp:"«Übersicht drucken» gibt dir alle Lerndokus mit ihren Pflanzen auf Papier."},
   {kap:"Dein Werkzeug",ik:"plus",el:()=>$i("addBtn"),t:"Neue Pflanze",x:"Fehlt eine Pflanze? Füg sie selber hinzu. Die KI hilft beim Ausfüllen der Angaben."},
   {kap:"Dein Werkzeug",ik:"druck",el:()=>$q("#mDruck>summary"),t:"Drucken / Excel",x:"Druck Karteikarten oder speichere die angezeigte Liste als Excel- oder Word-Datei."},
-  {kap:"Dein Werkzeug",ik:"konto",kurz:1,el:()=>$i("kontoBtn"),t:"Konto",x:"Melde dich an. Dann sind dein Lernstand, deine Listen und dein Aussehen auf allen Geräten gleich."},
-  {kap:"Dein Werkzeug",ik:"mehr",el:()=>$q("#mMehr>summary"),t:"Mehr",x:"Hier passt du unter «Aussehen anpassen» Hintergrund und Aufbau an. Und hier startest du diesen Rundgang jederzeit wieder."},
+  {kap:"Dein Werkzeug",ik:"konto",kurz:1,el:()=>$i("kontoBtn"),t:"Konto",get x(){return "Melde dich einmal an, dann bleibst du angemeldet. Dein Lernstand, deine Listen und dein Aussehen sind auf allen Geräten gleich."+fgSatz()},tipp:"Hier speicherst du auch eine Sicherung als Datei."},
+  {kap:"Dein Werkzeug",ik:"mehr",el:()=>$q("#mMehr>summary"),t:"Mehr",x:"Hier passt du das Aussehen an (Vorlage, Farbe, Hintergrund), speicherst Fotos für unterwegs und holst gelöschte Pflanzen zurück. Und hier startest du diesen Rundgang jederzeit wieder."},
   {id:"ende"}
 ];
 const sichtbar=el=>{if(!el||!el.isConnected||el.closest("[hidden]"))return false;const r=el.getBoundingClientRect();return r.width>0&&r.height>0};
 const ziel=s=>s&&(s.ziel?s.ziel():s.el?s.el():null);
 let liste=[],i=0,box=null,loch=null,blase=null,zurueck=null,raf=0,kurzModus=false,wisch=null,folgeNr=0;
-const merken=()=>{try{(typeof store!=="undefined"&&store.set)?store.set(RK,"fertig"):localStorage.setItem(RK,"fertig")}catch(e){try{localStorage.setItem(RK,"fertig")}catch(_){}}};
+const RV="fertig2";/* Version des Rundgangs: wer eine ältere gesehen hat, bekommt einmal einen Hinweis auf die neue */
+const merken=()=>{try{(typeof store!=="undefined"&&store.set)?store.set(RK,RV):localStorage.setItem(RK,RV)}catch(e){try{localStorage.setItem(RK,RV)}catch(_){}}};
 const pc=()=>matchMedia("(hover:hover) and (pointer:fine)").matches;
 function bauen(){
   box=document.createElement("div");box.id="rgBox";box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");box.setAttribute("aria-labelledby","rgT");box.setAttribute("aria-describedby","rgX");
@@ -4072,6 +4248,7 @@ const css=document.createElement("style");css.textContent=`
 document.head.appendChild(css);
 /* beim ersten Besuch automatisch, aber nicht in automatischen Tests und nicht, wenn schon ein Fenster offen ist */
 const auto=()=>{let fertig=null;try{fertig=localStorage.getItem(RK)}catch(e){}
+  if(fertig&&fertig!==RV&&!window.PK_ANSICHT&&!navigator.webdriver){merken();if(typeof toast==="function")toast("Der Rundgang ist neu, mit allem, was dazugekommen ist: «Mehr» → «Rundgang starten».");return}
   if(fertig||navigator.webdriver||/[?&]rundgang=aus/.test(location.search))return;
   if(document.querySelector("dialog[open]"))return;
   window.rgStart()};
@@ -5411,7 +5588,7 @@ function fortPrognose(v,safe,tot){
   const from=ks.filter(k=>k<today&&Math.round((fDay(today)-fDay(k))/864e5)<=28)[0];
   const span=from?Math.round((fDay(today)-fDay(from))/864e5):0;
   let txt;
-  if(!from||span<7)txt="Für eine Prognose braucht es mindestens eine Woche Verlauf. Der Verlauf startet "+(ks.length?"am "+fShort(fDay(ks[0])):"heute")+".";
+  if(!from||span<7)txt="Für eine Prognose braucht es mindestens eine Woche Verlauf. Der Verlauf startet "+(ks.length?"am "+fShort(fDay(ks[0])):"heute").replace(/\.$/,"")+".";
   else{const rate=(safe-v[from].s)/span;
     if(rate<=0)txt="In den letzten "+span+" Tagen sind keine neuen sicheren Pflanzen dazugekommen. Lern ein paar Runden, dann gibt es wieder eine Prognose.";
     else{const d=new Date();d.setDate(d.getDate()+Math.ceil(open/rate));
@@ -5423,7 +5600,7 @@ function fortPrognose(v,safe,tot){
 /* Diagramm: letzte 12 Wochen, Balken = Antworten pro Woche, Linie = sichere Pflanzen */
 function fortChart(v,tot){
   const ks=Object.keys(v).sort();
-  if(ks.length<2)return `<p class="qhint">Der Verlauf beginnt ${ks.length?"am "+fShort(fDay(ks[0])):"heute"}. Ab morgen siehst du hier, wie viele Pflanzen du von Woche zu Woche sicher kannst.</p>`;
+  if(ks.length<2)return `<p class="qhint">Der Verlauf beginnt ${(ks.length?"am "+fShort(fDay(ks[0])):"heute").replace(/\.$/,"")}. Ab morgen siehst du hier, wie viele Pflanzen du von Woche zu Woche sicher kannst.</p>`;
   const end=dayStart(Date.now()),first=fDay(ks[0]).getTime(),W=[];
   for(let w=11;w>=0;w--){const e=end-w*7*864e5,s=e-6*864e5;if(e<first)continue;
     let a=0,last=null;for(const k of ks){const t=fDay(k).getTime();if(t<=e)last=v[k].s;if(t>=s&&t<=e)a+=v[k].a}
@@ -5889,7 +6066,7 @@ function famOpen(){
     return [...G].map(([c,os])=>`<section class="fgr" aria-label="${c}"><h3 class="fbuch">${c}</h3>${os.map(item).join("")}</section>`).join("")};
   d.innerHTML=`<h2 id="shTitle">Familien</h2>
 <p class="qhint">${L.length} Familien in deiner Liste. Tippe auf eine Familie für ihre typischen Merkmale.</p>
-<input class="search" type="search" id="famQ" placeholder="Familie suchen, z. B. Rosaceae oder Rosen…" aria-label="Familie suchen" autocomplete="off">
+<input class="search" type="search" id="famQ" placeholder="Familie suchen, z. B. Rosaceae" aria-label="Familie suchen" autocomplete="off">
 <div class="fsort" role="group" aria-label="Sortieren"><button type="button" class="chip" data-fsort="az" aria-pressed="true">A–Z</button><button type="button" class="chip" data-fsort="n" aria-pressed="false">Meiste Pflanzen</button></div>
 <div class="famlist" id="famL">${liste("az")}</div>
 <p class="qmsg" role="status" id="famMsg"></p>
@@ -5985,7 +6162,7 @@ function kkFields(){let a=null;try{a=JSON.parse(store.get("pk:kkf")||"null")}cat
 function kkOpen(){
   const all=sorted().filter(p=>!p.deleted),d=shBox();
   d.innerHTML=`<h2 id="shTitle">Karteikarten drucken</h2>
-<details class="kkpick"><summary>Pflanzen: <b id="kkN">${all.length}</b> von ${all.length} ausgewählt</summary>
+<details class="kkpick"><summary><span>Pflanzen: <b id="kkN">${all.length}</b> von ${all.length} ausgewählt</span></summary>
 <div class="kkrow"><input class="search" type="search" id="kkQ" placeholder="Suchen…" aria-label="In der Auswahl suchen" autocomplete="off"><button type="button" class="btn small" id="kkAll">Alle</button><button type="button" class="btn small" id="kkNone">Keine</button></div>
 <div class="kkl" id="kkL">${all.map(p=>`<label><input type="checkbox" value="${esc(p.id)}" checked> <span><i>${esc(p.la)}</i>${p.de?` – ${esc(p.de)}`:""}</span></label>`).join("")||"<p>Die Liste ist leer.</p>"}</div></details>
 <p class="qhint">Angeboten wird die angezeigte Liste (Suche und Filter). Hier wählst du einzelne Pflanzen ab oder aus.</p>
@@ -6033,7 +6210,7 @@ async function offOpen(){
   const list=sorted().filter(p=>!p.deleted&&!wkOff(p.id)),d=shBox(),n=await offCount();
   d.innerHTML=`<h2 id="shTitle">Fotos für unterwegs</h2>
 <p>Speichert die Internet-Fotos der angezeigten Liste (<b>${list.length}</b> Pflanzen) auf diesem Gerät. Dann siehst du sie auch ohne Empfang, z. B. im Gewächshaus.</p>
-<p class="qhint">Pro Durchgang werden höchstens 40 Pflanzen neu gesucht, damit die Gratis-Prüfung der Fotos für heute reicht. Bereits gesuchte Pflanzen gehen schnell. Gespeichert sind im Moment ${n} Fotos.</p>
+<p class="qhint">Die meisten Pflanzen kommen mit fertig geprüften Fotos vom Server, das geht schnell. Pflanzen ohne fertige Liste sucht die Seite selber, höchstens 40 pro Durchgang. Gespeichert sind im Moment ${n} Fotos.</p>
 <div class="offbar" aria-hidden="true"><i id="offBar"></i></div>
 <p class="qmsg" role="status" aria-live="polite" id="offMsg"></p>
 <div class="qrow"><button type="button" class="btn primary" id="offGo">Fotos speichern</button><button type="button" class="btn" id="offDel"${n?"":" hidden"}>Gespeicherte Fotos löschen</button><button type="button" class="btn" id="offClose">Schliessen</button></div>`;
@@ -6050,6 +6227,8 @@ async function offRun(list){
   for(const p of list){
     if(job.stop)break;i++;
     const key=p.id+"|"+p.la;let o=WK[key]&&Date.now()-WK[key].t<WK_DAYS*864e5?WK[key]:null;
+    /* zuerst die fertige Liste vom Server (schnell, ohne KI): zählt nicht zu den 40 eigenen Suchen */
+    if(!o&&navigator.onLine){o=await wkServer(wkLa(p),p.typ);if(o){WK[key]=o;wkSave()}}
     if(!o){if(neu>=40){skip++;continue}if(!navigator.onLine){msg.textContent="Keine Verbindung. Versuche es mit Internet nochmals.";break}
       neu++;try{o=await wkGet(p)}catch(e){o=null}}
     if(!o)continue;
@@ -6176,7 +6355,10 @@ async function shHash(){
   setTimeout(place,0);setTimeout(place,1500);
   /* Menü schliesst nach einer Wahl, bei Klick daneben und mit Esc */
   for(const d of [druck,mehr]){
-    d.addEventListener("toggle",()=>{if(d.open)for(const o of [druck,mehr])if(o!==d)o.open=false});
+    d.addEventListener("toggle",()=>{if(d.open)for(const o of [druck,mehr])if(o!==d)o.open=false;
+      /* Menü ganz im Bild halten: ragt es rechts hinaus, geht es nach links auf (z. B. «Mehr» am rechten Rand auf dem Handy) */
+      if(d.open){const m=d.querySelector(".menu-p");m.style.left=m.style.right="";const r=m.getBoundingClientRect();
+        if(r.right>innerWidth-8){m.style.left="auto";m.style.right="0"}else if(r.left<8){m.style.left="0";m.style.right="auto"}}});
     d.querySelector(".menu-p").addEventListener("click",e=>{if(e.target.closest("button")&&!e.target.closest(".farbwahl"))d.open=false});
   }
   document.addEventListener("click",e=>{for(const d of [druck,mehr])if(d.open&&!d.contains(e.target))d.open=false});
