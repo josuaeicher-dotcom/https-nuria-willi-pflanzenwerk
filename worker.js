@@ -523,6 +523,55 @@ async function pruefen(req, env, ctx) {
     return new Response(m.slice(0, 200), { status: /limit|quota|429|neuron/i.test(m) ? 429 : 502 });
   }
 }
+/* ---- Josuas Lerndokus sind privat: nur für sein eigenes Konto. Nach der Anmeldung schickt der Browser das Firebase-Token einmal an
+   /api/pw-zugang. Der Worker prüft es (Signatur von Google, Projekt, Ablauf, richtiges Konto) und setzt ein Cookie, das nur für
+   /pflanzenwerk/ gilt und 7 Tage hält. Ohne gültiges Cookie gibt es die Lerndokus nicht (404). Die Programme im Ordner bleiben frei. ---- */
+const PW_PROJEKT = "pflanzenwerk-2e630", PW_BESITZER = ["oOIIjFSQWzRNFCUQQB5MEmVrtPE3"];
+const PW_PRIVAT = /^\/pflanzenwerk\/(liste\.json$|[^/]+\/)/;
+let PW_KEYS = null, PW_KEYS_T = 0;
+const pwB64 = s => Uint8Array.from(atob(String(s).replace(/-/g, "+").replace(/_/g, "/") + "===".slice((String(s).length + 3) % 4)), c => c.charCodeAt(0));
+async function pwSchluessel() {
+  if (PW_KEYS && Date.now() - PW_KEYS_T < 36e5) return PW_KEYS;
+  const r = await fetch("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com");
+  const j = await r.json(); PW_KEYS = Array.isArray(j && j.keys) ? j.keys : []; PW_KEYS_T = Date.now(); return PW_KEYS;
+}
+async function pwTokenPruefen(tok) {
+  const t = String(tok || "").split("."); if (t.length !== 3 || tok.length > 4000) return null;
+  const td = x => JSON.parse(new TextDecoder().decode(pwB64(x))), kopf = td(t[0]), daten = td(t[1]);
+  if (kopf.alg !== "RS256") return null;
+  const jwk = (await pwSchluessel()).find(k => k.kid === kopf.kid); if (!jwk) return null;
+  const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+  const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, pwB64(t[2]), new TextEncoder().encode(t[0] + "." + t[1]));
+  const jetzt = Date.now() / 1000;
+  if (!ok || daten.aud !== PW_PROJEKT || daten.iss !== "https://securetoken.google.com/" + PW_PROJEKT || !(daten.exp > jetzt) || !(daten.iat <= jetzt + 300) || !daten.sub) return null;
+  return String(daten.sub);
+}
+async function pwHmac(env, text) {
+  const g = env.PW_GEHEIM || env.GROQ_API_KEY || env.COHERE_API_KEY || env.ZAI_API_KEY; if (!g) return null;
+  const k = await crypto.subtle.importKey("raw", await crypto.subtle.digest("SHA-256", new TextEncoder().encode("pw-zugang|" + g)), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return [...new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(text)))].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+async function pwDarf(req, env) {
+  const c = (req.headers.get("cookie") || "").split(/;\s*/).find(x => x.startsWith("pkpw="));
+  if (c) { const [bis, sig] = c.slice(5).split("."); if (+bis > Date.now() && sig) { const h = await pwHmac(env, "pw|" + bis); if (h && h === sig) return true; } }
+  /* Besucher mit gültigem Freigabe-Code dürfen die Lerndokus lesen */
+  const be = await fgBesucher(req, env); return !!be && be.name === "freigabe";   /* nur Josuas eigener Code */
+}
+const PW_WEG = "pkpw=; Max-Age=0; Path=/pflanzenwerk/; HttpOnly; Secure; SameSite=Strict";
+async function pwZugang(req, env) {
+  if (req.method === "DELETE") return new Response(null, { status: 204, headers: { "set-cookie": PW_WEG } });
+  let tok = ""; try { tok = String((await req.json()).token || ""); } catch (e) {}
+  let uid = null; try { uid = await pwTokenPruefen(tok); } catch (e) {}
+  if (!uid || !PW_BESITZER.includes(uid)) return Response.json({ ok: false }, { status: 403, headers: { "set-cookie": PW_WEG, "cache-control": "no-store" } });
+  const bis = Date.now() + 7 * 864e5, sig = await pwHmac(env, "pw|" + bis);
+  if (!sig) return Response.json({ ok: false }, { status: 503 });
+  return Response.json({ ok: true }, { headers: { "cache-control": "no-store", "set-cookie": `pkpw=${bis}.${sig}; Max-Age=604800; Path=/pflanzenwerk/; HttpOnly; Secure; SameSite=Strict` } });
+}
+async function pwDatei(req, env) {
+  if (!(await pwDarf(req, env))) return new Response("Nicht gefunden", { status: 404, headers: { "cache-control": "no-store" } });
+  const r = await env.ASSETS.fetch(req), a = new Response(r.body, r);
+  a.headers.set("cache-control", "private, no-store"); return a;
+}
 /* ---- Seitenaufrufe (über den Offline-Speicher der Seite kommt der Abruf als «empty», aber mit Accept text/html): nur die Seite selber (kein Bild, kein Skript), keine Bots. Besucher pro Tag über ein Cookie, das nur das Datum enthält. ---- */
 const BOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|curl|wget|python|headless|lighthouse/i;
 async function seitenAufruf(req, env, ctx) {
@@ -877,6 +926,188 @@ function kiRechnung(s, jetzt) {
 }
 /* Cloudflare als Teammitglied in der Reihe der KIs (bis 4 Fotos gleichzeitig) */
 const CF_TEAM = { id: "cf", name: "Cloudflare", gleich: 4 };
+/* ---- Freigabe-Code: wer angemeldet ist, erstellt einen 6-stelligen Code (1 Tag bis 1 Monat gültig, wählbar). Wer ihn eingibt,
+   sieht diesen Stand, nur lesen. Die Seite schickt den Stand (die abgeglichenen «pk:»-Einträge), eigene Fotos und eigene Lerndokus
+   hierher; der Besucher bekommt nur diese Kopie. Gespeichert im Durable Object «Freigabe»: eine Instanz pro Konto (Josuas Konto auf
+   seiner Seite: «freigabe»), dazu die Instanz «fg-index»: welcher Code zu welchem Konto gehört, Bremse für falsche Codes und der
+   Schlüssel für das Besucher-Cookie. Läuft der Code ab oder wird er gelöscht, wird alles gelöscht.
+   Falsche Codes werden gebremst (pro Gerät 8 in 15 Minuten, alle zusammen 60 pro Stunde). ---- */
+const FG_DAUER = [1, 3, 7, 14, 30], FG_MAX_KONTEN = 10;
+const FG_TAGE = 3, FG_STAND_MAX = 8e6, FG_TEIL = 900000, FG_FOTO_MAX = 800000, FG_DOKU_MAX = 12e6;
+const FG_WEG = "pkans=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Strict";
+const fgNo = { "cache-control": "no-store" };
+const fgDO = (env, name) => env.FREIGABE && /^(freigabe|fg-[A-Za-z0-9]{1,128})$/.test(String(name || "")) ? env.FREIGABE.get(env.FREIGABE.idFromName(name)) : null;
+const fgIdx = env => env.FREIGABE ? env.FREIGABE.get(env.FREIGABE.idFromName("fg-index")) : null;
+const fgTage = x => FG_DAUER.includes(+x) ? +x : FG_TAGE;
+const fgTeile = s => { const a = []; for (let i = 0; i < s.length; i += FG_TEIL) a.push(s.slice(i, i + FG_TEIL)); return a.length ? a : [""]; };
+const fgId = x => /^[A-Za-z0-9_-]{1,64}$/.test(String(x || "")) ? String(x) : "";
+export class Freigabe extends DurableObject {
+  async fgCode() { const c = await this.ctx.storage.get("code"); if (c && c.bis > Date.now()) return c; if (c) await this.allesWeg(); return null; }
+  async allesWeg() { await this.ctx.storage.deleteAll(); try { await this.ctx.storage.deleteAlarm(); } catch (e) {} }
+  async alarm() { const c = await this.ctx.storage.get("code"); if (!c || c.bis <= Date.now()) await this.allesWeg(); else await this.ctx.storage.setAlarm(c.bis); }
+  async neu(tage) {
+    const alt = await this.ctx.storage.get("code"), gen = ((alt && alt.gen) || 0) + 1;
+    const fehl = await this.ctx.storage.get("fehlAlle");
+    await this.allesWeg();
+    const z = new Uint32Array(1); let code = "";
+    do { crypto.getRandomValues(z); code = String(z[0] % 1e6).padStart(6, "0"); } while (/^(\d)\1{5}$/.test(code) || code === "123456");
+    const c = { code, bis: Date.now() + fgTage(tage) * 864e5, gen, t0: Date.now() };
+    await this.ctx.storage.put("code", c); if (fehl) await this.ctx.storage.put("fehlAlle", fehl);
+    await this.ctx.storage.setAlarm(c.bis);
+    return { code, bis: c.bis };
+  }
+  async info() { const c = await this.fgCode(); if (!c) return null; const m = await this.ctx.storage.get("stand:meta"); return { code: c.code, bis: c.bis, t: m ? m.t : 0, t0: c.t0 || 0 }; }
+  /* Gültigkeit ändern: gilt ab jetzt so viele Tage */
+  async dauer(tage) { const c = await this.fgCode(); if (!c) return null; c.bis = Date.now() + fgTage(tage) * 864e5; await this.ctx.storage.put("code", c); await this.ctx.storage.setAlarm(c.bis); return { code: c.code, bis: c.bis }; }
+  /* nur in «fg-index»: Code → Konto-Instanz */
+  async idxSetzen(code, name, bis, neu) {
+    const a = (await this.ctx.storage.get("idx")) || {}, jetzt = Date.now();
+    for (const [k, v] of Object.entries(a)) if (!v || v.bis <= jetzt || (v.name === name && k !== code)) delete a[k];
+    if (a[code] && a[code].name !== name) return { ok: false, belegt: true };
+    if (neu && !Object.values(a).some(v => v.name === name) && new Set(Object.values(a).map(v => v.name)).size >= FG_MAX_KONTEN) return { ok: false, voll: true };
+    a[code] = { name, bis }; await this.ctx.storage.put("idx", a); return { ok: true };
+  }
+  async idxWeg(name) { const a = (await this.ctx.storage.get("idx")) || {}; for (const [k, v] of Object.entries(a)) if (v && v.name === name) delete a[k]; await this.ctx.storage.put("idx", a); return true; }
+  async idxFinde(code, wer) {
+    const jetzt = Date.now(), fk = "fehl:" + wer;
+    const f = (await this.ctx.storage.get(fk)) || { n: 0, t: jetzt }, fa = (await this.ctx.storage.get("fehlAlle")) || { n: 0, t: jetzt };
+    if (jetzt - f.t > 15 * 6e4) { f.n = 0; f.t = jetzt; } if (jetzt - fa.t > 36e5) { fa.n = 0; fa.t = jetzt; }
+    if (f.n >= 8 || fa.n >= 60) return { ok: false, gesperrt: true };
+    const a = (await this.ctx.storage.get("idx")) || {}, v = typeof code === "string" && code.length === 6 && Object.prototype.hasOwnProperty.call(a, code) ? a[code] : null;
+    if (!v || v.bis <= jetzt) { f.n++; fa.n++; await this.ctx.storage.put({ [fk]: f, fehlAlle: fa }); return { ok: false, rest: Math.max(0, 8 - f.n) }; }
+    await this.ctx.storage.delete(fk); return { ok: true, name: v.name };
+  }
+  async idxGeheim() {
+    let g = await this.ctx.storage.get("geheim");
+    if (!g) { const z = new Uint8Array(32); crypto.getRandomValues(z); g = [...z].map(b => b.toString(16).padStart(2, "0")).join(""); await this.ctx.storage.put("geheim", g); }
+    return g;
+  }
+  async weg() { await this.allesWeg(); return true; }
+  async standSetzen(text, t) {
+    if (!(await this.fgCode())) return false;
+    const alt = await this.ctx.storage.get("stand:meta"), teile = fgTeile(text), o = {};
+    teile.forEach((x, i) => { o["stand:" + i] = x; });
+    o["stand:meta"] = { t: +t || Date.now(), n: teile.length };
+    await this.ctx.storage.put(o);
+    if (alt && alt.n > teile.length) for (let i = teile.length; i < alt.n; i++) await this.ctx.storage.delete("stand:" + i);
+    return true;
+  }
+  async standHol() { const m = await this.ctx.storage.get("stand:meta"); if (!m) return null; const k = []; for (let i = 0; i < m.n; i++) k.push("stand:" + i);
+    const v = await this.ctx.storage.get(k); return { t: m.t, text: k.map(x => v.get(x) || "").join("") }; }
+  async fotoSetzen(id, d) { if (!(await this.fgCode())) return false; await this.ctx.storage.put("foto:" + id, d); return true; }
+  async fotoIds() { const m = await this.ctx.storage.list({ prefix: "foto:" }); return [...m.keys()].map(k => k.slice(5)); }
+  async fotoHol(id) { return (await this.ctx.storage.get("foto:" + id)) || null; }
+  async dokuSetzen(id, html) {
+    if (!(await this.fgCode())) return false;
+    const alt = await this.ctx.storage.get("doku:" + id), teile = fgTeile(html), o = {};
+    teile.forEach((x, i) => { o["dokut:" + id + ":" + i] = x; }); o["doku:" + id] = { n: teile.length, t: Date.now() };
+    await this.ctx.storage.put(o);
+    if (alt && alt.n > teile.length) for (let i = teile.length; i < alt.n; i++) await this.ctx.storage.delete("dokut:" + id + ":" + i);
+    return true;
+  }
+  async dokuIds() { const m = await this.ctx.storage.list({ prefix: "doku:" }); return [...m.keys()].map(k => k.slice(5)); }
+  async dokuHol(id) { const m = await this.ctx.storage.get("doku:" + id); if (!m) return null; const k = []; for (let i = 0; i < m.n; i++) k.push("dokut:" + id + ":" + i);
+    const v = await this.ctx.storage.get(k); return k.map(x => v.get(x) || "").join(""); }
+  async gueltig(gen) { const c = await this.fgCode(); return !!c && c.gen === +gen ? c.bis : 0; }
+  async ansehen(code, wer) {
+    const jetzt = Date.now(), fk = "fehl:" + wer;
+    const f = (await this.ctx.storage.get(fk)) || { n: 0, t: jetzt }, fa = (await this.ctx.storage.get("fehlAlle")) || { n: 0, t: jetzt };
+    if (jetzt - f.t > 15 * 6e4) { f.n = 0; f.t = jetzt; } if (jetzt - fa.t > 36e5) { fa.n = 0; fa.t = jetzt; }
+    if (f.n >= 8 || fa.n >= 60) return { ok: false, gesperrt: true };
+    const c = await this.fgCode();
+    let gleich = !!c && typeof code === "string" && code.length === 6;
+    if (gleich) { let d = 0; for (let i = 0; i < 6; i++) d |= code.charCodeAt(i) ^ c.code.charCodeAt(i); gleich = d === 0; }
+    if (!gleich) { f.n++; fa.n++; await this.ctx.storage.put({ [fk]: f, fehlAlle: fa }); return { ok: false, rest: Math.max(0, 8 - f.n) }; }
+    await this.ctx.storage.delete(fk);
+    return { ok: true, bis: c.bis, gen: c.gen };
+  }
+}
+let FG_GEHEIM = null;
+async function fgSig(env, bis, gen, name) {
+  const ix = fgIdx(env); if (!ix) return null;
+  if (!FG_GEHEIM) FG_GEHEIM = await ix.idxGeheim();
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(FG_GEHEIM), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const h = await crypto.subtle.sign("HMAC", k, new TextEncoder().encode("ans|" + bis + "|" + gen + "|" + name));
+  return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+const fgName = uid => SEITE === "josua" && PW_BESITZER.includes(uid) ? "freigabe" : "fg-" + uid;
+/* gültiges Besucher-Cookie? gibt {bis, st} zurück oder null */
+async function fgBesucher(req, env) {
+  const c = (req.headers.get("cookie") || "").split(/;\s*/).find(x => x.startsWith("pkans=")); if (!c) return null;
+  const [bis, gen, name, sig] = c.slice(6).split("."); if (!(+bis > Date.now()) || !gen || !name || !sig) return null;
+  const st = fgDO(env, name); if (!st) return null;
+  const h = await fgSig(env, bis, gen, name); if (!h || h !== sig) return null;
+  try { const b = await st.gueltig(+gen); return b ? { bis: b, st, name } : null; } catch (e) { return null; }
+}
+async function freigabe(req, env, pfad) {
+  const ix = fgIdx(env); if (!ix) return new Response("Nicht gefunden", { status: 404, headers: fgNo });
+  /* Besucher */
+  if (pfad === "ansehen") {
+    if (req.method === "DELETE") return new Response(null, { status: 204, headers: { "set-cookie": FG_WEG, ...fgNo } });
+    if (req.method !== "POST") return new Response("Nur POST", { status: 405 });
+    let code = ""; try { code = String((await req.json()).code || "").replace(/\D/g, ""); } catch (e) {}
+    const ip = req.headers.get("cf-connecting-ip") || "?";
+    const wer = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("fg|" + ip)))].slice(0, 8).map(b => b.toString(16).padStart(2, "0")).join("");
+    const f = await ix.idxFinde(code, wer);
+    if (!f.ok) return Response.json({ ok: false, gesperrt: !!f.gesperrt, rest: f.rest }, { status: f.gesperrt ? 429 : 403, headers: fgNo });
+    const st = fgDO(env, f.name), r = st ? await st.ansehen(code, wer) : { ok: false };
+    if (!r.ok) return Response.json({ ok: false, gesperrt: !!r.gesperrt, rest: r.rest }, { status: r.gesperrt ? 429 : 403, headers: fgNo });
+    const sig = await fgSig(env, r.bis, r.gen, f.name); if (!sig) return Response.json({ ok: false }, { status: 503, headers: fgNo });
+    const alter = Math.max(1, Math.floor((r.bis - Date.now()) / 1000));
+    return Response.json({ ok: true, bis: r.bis }, { headers: { ...fgNo, "set-cookie": `pkans=${r.bis}.${r.gen}.${f.name}.${sig}; Max-Age=${alter}; Path=/; HttpOnly; Secure; SameSite=Strict` } });
+  }
+  if (pfad === "daten" || ((pfad === "foto" || pfad === "doku") && req.method === "GET")) {
+    if (req.method !== "GET") return new Response("Nur GET", { status: 405 });
+    const be = await fgBesucher(req, env);
+    if (!be) return Response.json({ ok: false, abgelaufen: true }, { status: 401, headers: { ...fgNo, "set-cookie": FG_WEG } });
+    const bis = be.bis, st = be.st;
+    const u = new URL(req.url);
+    if (pfad === "daten") { const s = await st.standHol(); if (!s) return Response.json({ ok: false, leer: true }, { status: 404, headers: fgNo });
+      return new Response(`{"ok":true,"bis":${bis},"t":${+s.t || 0},"stand":${s.text || "{}"}}`, { headers: { "content-type": "application/json; charset=utf-8", ...fgNo } }); }
+    const id = fgId(u.searchParams.get("id")); if (!id) return new Response("Fehlt", { status: 400, headers: fgNo });
+    if (pfad === "foto") { const d = await st.fotoHol(id); return d ? Response.json({ d }, { headers: fgNo }) : new Response("Nicht gefunden", { status: 404, headers: fgNo }); }
+    const h = await st.dokuHol(id); return h != null ? new Response(h, { headers: { "content-type": "application/json; charset=utf-8", "x-content-type-options": "nosniff", ...fgNo, "content-security-policy": "default-src 'none'" } }) : new Response("Nicht gefunden", { status: 404, headers: fgNo });
+  }
+  /* Besitzer: angemeldetes Konto (geprüftes Firebase-Token); auf Josuas Seite nur Josua */
+  if (req.method !== "POST") return new Response("Nur POST", { status: 405 });
+  if (+(req.headers.get("content-length") || 0) > 13e6) return new Response("Zu gross", { status: 413, headers: fgNo });
+  let b = null; try { b = await req.json(); } catch (e) {}
+  if (!b || typeof b !== "object") return Response.json({ ok: false }, { status: 400, headers: fgNo });
+  let uid = null; try { uid = await pwTokenPruefen(String(b.token || "")); } catch (e) {}
+  if (!uid || !/^[A-Za-z0-9]{1,128}$/.test(uid) || (SEITE === "josua" && !PW_BESITZER.includes(uid))) return Response.json({ ok: false }, { status: 403, headers: fgNo });
+  const name = fgName(uid), st = fgDO(env, name); if (!st) return Response.json({ ok: false }, { status: 403, headers: fgNo });
+  if (pfad === "") {
+    if (b.was === "neu") {
+      for (let i = 0; i < 5; i++) {
+        const r = await st.neu(b.tage), x = await ix.idxSetzen(r.code, name, r.bis, true);
+        if (x.ok) return Response.json({ ok: true, ...r }, { headers: fgNo });
+        if (x.voll) { await st.weg(); return Response.json({ ok: false, voll: true }, { status: 429, headers: fgNo }); }
+      }
+      await st.weg(); return Response.json({ ok: false }, { status: 503, headers: fgNo });
+    }
+    if (b.was === "dauer") { const r = await st.dauer(b.tage); if (r) await ix.idxSetzen(r.code, name, r.bis, false); return Response.json({ ok: !!r, ...(r || {}) }, { headers: fgNo }); }
+    if (b.was === "weg") { await st.weg(); await ix.idxWeg(name); return Response.json({ ok: true }, { headers: fgNo }); }
+    return Response.json({ ok: true, info: await st.info() }, { headers: fgNo });
+  }
+  if (pfad === "stand") {
+    const d = b.data; if (!d || typeof d !== "object" || Array.isArray(d)) return Response.json({ ok: false }, { status: 400, headers: fgNo });
+    const rein = {}; for (const [k, v] of Object.entries(d)) if (/^pk:[A-Za-z0-9_:.-]{1,60}$/.test(k) && typeof v === "string") rein[k] = v;
+    const text = JSON.stringify(rein); if (text.length > FG_STAND_MAX) return Response.json({ ok: false, gross: true }, { status: 413, headers: fgNo });
+    return Response.json({ ok: await st.standSetzen(text, +b.t || Date.now()) }, { headers: fgNo });
+  }
+  if (pfad === "fotos") return Response.json({ ok: true, ids: await st.fotoIds(), dokus: await st.dokuIds() }, { headers: fgNo });
+  if (pfad === "foto") {
+    const id = fgId(b.id), d = String(b.d || "");
+    if (!id || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(d) || d.length > FG_FOTO_MAX) return Response.json({ ok: false }, { status: 400, headers: fgNo });
+    return Response.json({ ok: await st.fotoSetzen(id, d) }, { headers: fgNo });
+  }
+  if (pfad === "doku") {
+    const id = fgId(b.id), h = String(b.html || "");
+    if (!id || h.length > FG_DOKU_MAX) return Response.json({ ok: false }, { status: 400, headers: fgNo });
+    return Response.json({ ok: await st.dokuSetzen(id, h) }, { headers: fgNo });
+  }
+  return new Response("Nicht gefunden", { status: 404, headers: fgNo });
+}
 export class FotoGedaechtnis extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -2035,6 +2266,7 @@ export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) return seitenAufruf(req, env, ctx);
+    if (PW_PRIVAT.test(url.pathname)) return pwDatei(req, env);
     /* Herkunft prüfen: andere Webseiten dürfen die KI nicht brauchen. Ausnahme: die Stand-Seite (nur Zahlen, auch per Link aus dem Chat) */
     if (url.pathname.startsWith("/api/") && !(req.method === "GET" && url.pathname === "/api/fotos-stand")) {
       const o = req.headers.get("origin");
@@ -2060,6 +2292,8 @@ export default {
     if (url.pathname === "/api/fotos-stand" && req.method === "POST") return fotosApi(env, "test", req, true);
     if (url.pathname === "/api/fotos-waehlen" && req.method === "POST") return fotosApi(env, "waehlen", req);
     if (url.pathname === "/api/fotos-neu" && req.method === "POST") return fotosApi(env, "neu", req);
+    if (url.pathname === "/api/freigabe" || url.pathname.startsWith("/api/freigabe/")) return freigabe(req, env, url.pathname.slice(13).replace(/^\//, ""));
+    if (url.pathname === "/api/pw-zugang" && (req.method === "POST" || req.method === "DELETE")) return pwZugang(req, env);
     if (url.pathname !== "/api/angaben") return env.ASSETS.fetch(req);
     if (req.method !== "POST") return new Response("Nur POST", { status: 405 });
     let la = "";

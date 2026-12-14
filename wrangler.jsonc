@@ -30,7 +30,19 @@
         "name": "FOTOS",
         "class_name": "FotoGedaechtnis",
         "script_name": "josua-eicher"
+      },
+      {
+        "name": "FREIGABE",
+        "class_name": "Freigabe"
       }
     ]
-  }
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "Freigabe"
+      ]
+    }
+  ]
 }
