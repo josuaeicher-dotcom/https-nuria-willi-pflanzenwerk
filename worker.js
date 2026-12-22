@@ -51,8 +51,9 @@ Felder und erlaubte Werte:
 - "boden": kurz, z. B. "Frisch, humos, durchlässig, kalkarm"
 - "verw": Verwendung, kurz, z. B. "Hecke, Solitär, Vogelschutzgehölz"
 - "bes": Besonderes, kurz, Teile mit «; » trennen. Ist die Pflanze giftig (BfR, Tox Info Suisse), beginne mit "Giftig (" und den giftigen Teilen, z. B. "Giftig (alle Teile)"; schreibe nichts zu Giftigkeit, wenn du unsicher bist
-Beispiel für Abies alba: {"la":"Abies alba","de":"Weisstanne","syn":["Edeltanne","Tanne"],"fam":"Pinaceae (Kieferngewächse)","typ":"Nadelgehölz","tags":[],"hoehe":"30–50 m × 6–10 m","farben":["gruen"],"bluete":[5,5],"laub":"Immergrün, Nadeln unterseits mit 2 weissen Streifen","st":"HA","boden":"Frisch, tiefgründig, lehmig, kalkarm bis neutral","verw":"Forstbaum, Solitär in Parks","bes":"Zapfen aufrecht, zerfallen am Baum; Herzwurzler, sturmfest"}
-Beispiel für Helleborus niger: {"la":"Helleborus niger","de":"Christrose","syn":["Schneerose"],"fam":"Ranunculaceae (Hahnenfussgewächse)","typ":"Staude","tags":["Grabbepflanzung"],"hoehe":"20–30 cm × 30–40 cm","farben":["weiss","rosa"],"bluete":[12,3],"laub":"Wintergrün, ledrig, fussförmig geteilt","st":"HA","boden":"Frisch, humos, kalkhaltig, durchlässig","verw":"Gehölzrand, Schattenbeet, Gräber","bes":"Giftig (alle Teile); blüht im Winter; ungern verpflanzt"}`;
+- "erk": 2–3 sichere Erkennungsmerkmale, die man an der lebenden Pflanze sieht oder riecht (Blatt, Blüte, Rinde, Frucht, Geruch), mit «; » getrennt, höchstens 150 Zeichen, ohne den Pflanzennamen
+Beispiel für Abies alba: {"la":"Abies alba","de":"Weisstanne","syn":["Edeltanne","Tanne"],"fam":"Pinaceae (Kieferngewächse)","typ":"Nadelgehölz","tags":[],"hoehe":"30–50 m × 6–10 m","farben":["gruen"],"bluete":[5,5],"laub":"Immergrün, Nadeln unterseits mit 2 weissen Streifen","st":"HA","boden":"Frisch, tiefgründig, lehmig, kalkarm bis neutral","verw":"Forstbaum, Solitär in Parks","bes":"Zapfen aufrecht, zerfallen am Baum; Herzwurzler, sturmfest","erk":"Nadeln flach und weich, unten 2 weisse Streifen; Zapfen stehen aufrecht; glatte, hellgraue Rinde"}
+Beispiel für Helleborus niger: {"la":"Helleborus niger","de":"Christrose","syn":["Schneerose"],"fam":"Ranunculaceae (Hahnenfussgewächse)","typ":"Staude","tags":["Grabbepflanzung"],"hoehe":"20–30 cm × 30–40 cm","farben":["weiss","rosa"],"bluete":[12,3],"laub":"Wintergrün, ledrig, fussförmig geteilt","st":"HA","boden":"Frisch, humos, kalkhaltig, durchlässig","verw":"Gehölzrand, Schattenbeet, Gräber","bes":"Giftig (alle Teile); blüht im Winter; ungern verpflanzt","erk":"Grosse, weisse Schalenblüten von Dezember bis März; ledrige, dunkelgrüne, tief geteilte Blätter am Boden"}`;
 const AI_MON={jan:1,feb:2,mar:3,maer:3,apr:4,mai:5,may:5,jun:6,jul:7,aug:8,sep:9,okt:10,oct:10,nov:11,dez:12,dec:12};
 const AI_COL={weiss:"weiss",white:"weiss",creme:"weiss",cremeweiss:"weiss",elfenbein:"weiss",gelb:"gelb",yellow:"gelb",goldgelb:"gelb",orange:"orange",rosa:"rosa",pink:"rosa",rose:"rosa",lachs:"rosa",rot:"rot",red:"rot",karminrot:"rot",scharlachrot:"rot",violett:"violett",lila:"violett",purpur:"violett",purple:"violett",violet:"violett",flieder:"violett",blau:"blau",blue:"blau",hellblau:"blau",gruen:"gruen",green:"gruen",gruenlich:"gruen",braun:"braun",brown:"braun",rotbraun:"braun"};
 const AI_TYP={nadelbaum:"Nadelgehölz",konifere:"Nadelgehölz",nadelgehoelze:"Nadelgehölz",laubbaum:"Baum",baeume:"Baum",straeucher:"Strauch",kleinstrauch:"Strauch",halbstrauch:"Strauch",kletterer:"Kletterpflanze",schlingpflanze:"Kletterpflanze",gras:"Gras/Farn",ziergras:"Gras/Farn",farn:"Gras/Farn",bambus:"Gras/Farn",zwiebelpflanze:"Zwiebel/Knolle",knollenpflanze:"Zwiebel/Knolle",zwiebel:"Zwiebel/Knolle",geophyt:"Zwiebel/Knolle",kraut:"Kraut/Gemüse",kraeuter:"Kraut/Gemüse",gemuese:"Kraut/Gemüse",gewuerzpflanze:"Kraut/Gemüse",beetpflanze:"Beet-/Balkonpflanze",balkonpflanze:"Beet-/Balkonpflanze",sommerblume:"Beet-/Balkonpflanze",einjaehrige:"Beet-/Balkonpflanze",kuebel:"Kübelpflanze",zimmer:"Zimmerpflanze",kaktus:"Sukkulente",sukkulenten:"Sukkulente",wasser:"Wasserpflanze",sumpfpflanze:"Wasserpflanze",wildkraut:"Wildpflanze",unkraut:"Wildpflanze"};
@@ -65,7 +66,7 @@ function aiNorm(o,la,f){
   const t=(v,n)=>{v=clean(v);return !v||unsure(v)?"":up(v.slice(0,n||200))};
   const segs=(v,n)=>{v=clean(v);if(!v)return "";return up(v.split(/\s*;\s*/).filter(x=>x&&!unsure(x)).join("; ").slice(0,n||300))};
   const L=Object.keys(COL),q=String(la||"");
-  const out={la:t(o.la,80),de:t(o.de,80),syn:[],fam:"",typ:"",tags:[],hoehe:"",farben:[],bluete:null,laub:t(o.laub),st:"",boden:t(o.boden),verw:segs(o.verw,200),bes:segs(o.bes,2000)};
+  const out={la:t(o.la,80),de:t(o.de,80),syn:[],fam:"",typ:"",tags:[],hoehe:"",farben:[],bluete:null,laub:t(o.laub),st:"",boden:t(o.boden),verw:segs(o.verw,200),bes:segs(o.bes,2000),erk:segs(o.erk,240)};
   if(out.la&&q&&aiFold(out.la)!==aiFold(q)&&aiFold(aiBase(out.la))!==aiFold(aiBase(q)))out.la="";
   if(out.de&&(aiFold(out.de)===aiFold(q)||aiFold(out.de)===aiFold(out.la)))out.de="";
   /* weitere Namen: einzeln, ohne Doppel, ohne Namen und lateinischen Namen */
@@ -124,8 +125,8 @@ const wkQ=(la,typ)=>WK_VQ(la)+(WK_TN[typ]?"\n"+WK_TN[typ]:"");
 const wkWord=t=>{t=String(t||"").toUpperCase();const W=[[/\b(PLANT|PFLANZE)\b/,"pflanze"],[/\b(LEAF|LEAVES|BLATT)\b/,"blatt"],[/\b(FLOWERS?|BL(Ü|UE)TE)\b/,"bluete"],[/\b(OTHER|ANDERE?S?)\b/,"x"]];let best=null,bi=1e9;for(const [r,v] of W){const m=r.exec(t);if(m&&m.index<bi){bi=m.index;best=v}}return best};
 /*CHK-SHARED*/
 /* «Stimmt etwas nicht?»: eine KI prüft eine einzelne Angabe (gleicher Text auf der Seite und im Dienst) */
-const CHK_F={la:"Botanischer Name",de:"Deutscher Name",syn:"Weitere Namen",fam:"Familie",typ:"Pflanzenart",hoehe:"Wuchs (Höhe × Breite)",farben:"Blütenfarbe",bluete:"Blütezeit",laub:"Laub",st:"Standort",boden:"Boden",verw:"Verwendung",bes:"Besonderes (auch Giftigkeit)"};
-const CHK_FMT={la:'Text, z. B. "Abies alba" oder mit Sorte "Acer palmatum \'Bloodgood\'"',de:"Text: der in der Schweiz gebräuchliche deutsche Name",syn:'Liste von Texten, z. B. ["Edeltanne"]',fam:'Text "Lateinisch (Deutsch)", z. B. "Pinaceae (Kieferngewächse)"',typ:"genau einer von: "+TYPEN.join(", "),hoehe:'Text "Höhe × Breite", z. B. "30–50 m × 6–10 m" oder "20–40 cm × 30 cm"',farben:"Liste aus: "+Object.keys(COL).join(", "),bluete:"[von, bis] als Monatszahlen 1–12, oder null wenn die Pflanze keine Zierblüte hat",laub:"Text, beginnt mit Immergrün, Sommergrün oder Wintergrün",st:'Buchstaben aus S (Sonne), H (Halbschatten), A (Schatten), z. B. "SH"',boden:'Text, z. B. "Frisch, humos, kalkarm"',verw:'Text, z. B. "Solitär, Hecke"',bes:'Text; ist die Pflanze giftig, beginnt er mit "Giftig (" und den giftigen Teilen'};
+const CHK_F={la:"Botanischer Name",de:"Deutscher Name",syn:"Weitere Namen",fam:"Familie",typ:"Pflanzenart",hoehe:"Wuchs (Höhe × Breite)",farben:"Blütenfarbe",bluete:"Blütezeit",laub:"Laub",st:"Standort",boden:"Boden",verw:"Verwendung",bes:"Besonderes (auch Giftigkeit)",erk:"Merkmale (daran erkennst du sie)"};
+const CHK_FMT={la:'Text, z. B. "Abies alba" oder mit Sorte "Acer palmatum \'Bloodgood\'"',de:"Text: der in der Schweiz gebräuchliche deutsche Name",syn:'Liste von Texten, z. B. ["Edeltanne"]',fam:'Text "Lateinisch (Deutsch)", z. B. "Pinaceae (Kieferngewächse)"',typ:"genau einer von: "+TYPEN.join(", "),hoehe:'Text "Höhe × Breite", z. B. "30–50 m × 6–10 m" oder "20–40 cm × 30 cm"',farben:"Liste aus: "+Object.keys(COL).join(", "),bluete:"[von, bis] als Monatszahlen 1–12, oder null wenn die Pflanze keine Zierblüte hat",laub:"Text, beginnt mit Immergrün, Sommergrün oder Wintergrün",st:'Buchstaben aus S (Sonne), H (Halbschatten), A (Schatten), z. B. "SH"',boden:'Text, z. B. "Frisch, humos, kalkarm"',verw:'Text, z. B. "Solitär, Hecke"',bes:'Text; ist die Pflanze giftig, beginnt er mit "Giftig (" und den giftigen Teilen',erk:"Text: 2–3 sichere Merkmale, die man an der lebenden Pflanze sieht oder riecht, mit «; » getrennt"};
 const chkSteck=p=>{const o={};for(const k of Object.keys(CHK_F)){const v=p[k];if(v!=null&&v!==""&&!(Array.isArray(v)&&!v.length))o[k]=v}return o};
 const CHK_PROMPT=(p,f,hint,facts)=>`Du bist erfahrene Fachperson Gärtner/in EFZ in der Schweiz und prüfst eine Angabe in einer Pflanzen-Lernkartei für die Lehrabschlussprüfung.
 Pflanze: «${p.la}»${p.de?` (${p.de})`:""}.
@@ -372,6 +373,8 @@ async function wkNeuste(la) {
 }
 
 const LISTE = [];
+/* «×» und «x» in Kreuzungen sind derselbe Name: im Gedächtnis läuft alles unter der Schreibweise der Liste */
+const laGleich = s => String(s).toLowerCase().replace(/\s*×\s*|\s+x\s+/g, " ").trim(), LA_WIE = new Map(LISTE.map(x => [laGleich(x.la), x.la])), laKey = la => LA_WIE.get(laGleich(la)) || la;
 
 /* Gratis-Modelle von Cloudflare Workers AI, das stärkste zuerst. gpt-oss-120b kennt Pflanzen am besten (mit etwas Nachdenken: effort medium). */
 const FREE_MODELS = ["@cf/openai/gpt-oss-120b", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-4-scout-17b-16e-instruct"];
@@ -1467,7 +1470,7 @@ export class FotoGedaechtnis extends DurableObject {
     try { return await p; } finally { this.laufend.delete(u); }
   }
   async pruefen(b) {
-    const la = String(b && b.la || "").trim().slice(0, 80), typ = String(b && b.typ || "").slice(0, 40);
+    const la = laKey(String(b && b.la || "").trim().slice(0, 80)), typ = String(b && b.typ || "").slice(0, 40);
     const list = Array.isArray(b && b.u) ? b.u.slice(0, 12).map(String) : [];
     const k = new Array(list.length).fill(null), q = new Array(list.length).fill(null);
     if (la.length < 3 || !list.length) return { k, q, n2: 0, hit: 0, offen: 0 };
@@ -1493,7 +1496,7 @@ export class FotoGedaechtnis extends DurableObject {
   }
   /* Karteikarten: unter 2–3 Fotos das beste wählen (Clef-Note), Noten gemerkt */
   async waehlen(b) {
-    const la = String(b && b.la || "").trim().slice(0, 80), items = Array.isArray(b && b.items) ? b.items.slice(0, 3) : [];
+    const la = laKey(String(b && b.la || "").trim().slice(0, 80)), items = Array.isArray(b && b.items) ? b.items.slice(0, 3) : [];
     if (la.length < 3 || !items.length) return { b: [], s: [] };
     let limit = false, rated = 0; const S = [];
     const best = await Promise.all(items.map(async (it, ii) => {
@@ -1577,7 +1580,7 @@ export class FotoGedaechtnis extends DurableObject {
   /* Steckbrief: fertige Fotoliste aus der gemerkten Liste und den Urteilen im Gedächtnis (gleiche Regeln wie auf der Seite).
      Unbekannte Pflanze: merken, der nächste Suchlauf sucht sie; die Seite sucht dann selber. */
   liste(b) {
-    const la = String(b && b.la || "").trim().slice(0, 80), typ = String(b && b.typ || "").slice(0, 40);
+    const la = laKey(String(b && b.la || "").trim().slice(0, 80)), typ = String(b && b.typ || "").slice(0, 40);
     if (la.length < 3 || !/^[\p{L}][\p{L}\p{M} .×x'’‘"()-]{2,79}$/u.test(la)) return { fehlt: true };
     let row = this.sql.exec("SELECT j, t FROM liste WHERE la=?", la).toArray()[0], nurArt = false;
     if (!row) {
