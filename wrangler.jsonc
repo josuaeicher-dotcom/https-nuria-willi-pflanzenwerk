@@ -34,6 +34,11 @@
       {
         "name": "FREIGABE",
         "class_name": "Freigabe"
+      },
+      {
+        "name": "KONTO",
+        "class_name": "Konto",
+        "script_name": "josua-eicher"
       }
     ]
   },
